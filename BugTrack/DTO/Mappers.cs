@@ -28,6 +28,7 @@ public static class Mappers
     public static CommentDto ToDto(this Comment c) =>
         new(
             c.Id,
+            c.Parent?.Id,
             c.Author.ToDto(),
             c.Text,
             c.CreatedAt,

@@ -27,4 +27,9 @@ public class Comment : Entity
         _replies.Add(reply);
         return reply;
     }
+
+    public void RemoveReply(Comment reply)
+    {
+        _replies.Remove(reply);
+    }
 }

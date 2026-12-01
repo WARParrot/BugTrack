@@ -99,6 +99,19 @@ public class Ticket : Entity
         Touch();
     }
 
+    public void SetMergeRequestUrl(User developer, string url)
+    {
+        RequireAssignedDeveloper(developer);
+        Guard.Ensure(
+            Status == TicketStatus.IN_PROGRESS,
+            "Прикрепить MR можно только к тикету в работе",
+            DomainErrorKind.Conflict);
+        var clean = (url ?? string.Empty).Trim();
+        Guard.Ensure(UrlRules.IsPlainHttp(clean), "Укажите HTTP(S) URL Merge Request");
+        MergeRequestUrl = clean;
+        Touch();
+    }
+
     public void Close(User tester)
     {
         RequireRole(tester, Role.TESTER);
@@ -175,6 +188,33 @@ public class Ticket : Entity
         _comments.Add(reply);
         Touch();
         return reply;
+    }
+
+    public Comment RemoveComment(Guid commentId, User actor)
+    {
+        RequireNotArchived();
+        RequireMember(actor, "Нет доступа к обсуждению");
+        var comment = _comments.FirstOrDefault(c => c.Id == commentId);
+        Guard.Found(comment, "Комментарий не найден в тикете");
+        Guard.Ensure(
+            comment.Author.Id == actor.Id,
+            "Удалять можно только свои комментарии",
+            DomainErrorKind.Forbidden);
+        var parent = comment.Parent;
+        if (parent is null)
+        {
+            Guard.Ensure(
+                comment.Replies.Count == 0,
+                "Сначала удалите ответы на комментарий",
+                DomainErrorKind.Conflict);
+            _comments.Remove(comment);
+        }
+        else
+        {
+            parent.RemoveReply(comment);
+        }
+        Touch();
+        return comment;
     }
 
     public Attachment AddAttachment(User uploader, AttachmentType type, string url)

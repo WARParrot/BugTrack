@@ -37,5 +37,9 @@ public interface ITicketService
 
     Task<CommentDto> AddCommentAsync(Guid ticketId, Guid actorId, string text, Guid? parentCommentId, CancellationToken ct = default);
 
+    Task RemoveCommentAsync(Guid ticketId, Guid actorId, Guid commentId, CancellationToken ct = default);
+
+    Task<TicketDto> AttachMergeRequestAsync(Guid ticketId, Guid developerId, string url, CancellationToken ct = default);
+
     Task<AttachmentDto> AddAttachmentAsync(Guid ticketId, Guid actorId, AttachmentType type, string url, CancellationToken ct = default);
 }

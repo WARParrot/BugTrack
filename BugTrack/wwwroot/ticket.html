@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Тикет · BugTrack</title>
+    <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-left">
+            <a class="icon-btn" id="backLink" href="/projects.html" aria-label="К проектам">&#8592;</a>
+            <a class="brand" href="/projects.html">BugTrack</a>
+            <span class="proj-pill" hidden></span>
+            <nav class="proj-nav">
+                <a data-project-tab="/project.html">Обзор</a>
+                <a data-project-tab="/queue.html" class="active">Очередь</a>
+                <a data-project-tab="/participants.html">Участники</a>
+                <a data-project-tab="/archive.html">Архив</a>
+            </nav>
+        </div>
+        <div class="topbar-right">
+            <a class="muted" id="notifLink" href="/notifications.html">Уведомления</a>
+            <span class="role-chip badge" hidden></span>
+            <button type="button" class="avatar" aria-label="Профиль"
+                    onclick="location.assign('/profile.html')"></button>
+        </div>
+    </header>
+
+    <div class="layout">
+        <aside class="sidebar" id="sidebar"></aside>
+        <main class="content">
+            <p class="crumbs">
+                <a id="crumbProject" href="/projects.html"></a>
+                <span class="muted"> &rarr; </span>
+                <span id="crumbTicket" class="t-code"></span>
+            </p>
+
+            <div class="ticket-head">
+                <h1 id="title"></h1>
+                <span id="statusChip" class="badge status-chip"></span>
+                <span id="prioChip" class="badge prio-chip"></span>
+            </div>
+            <p class="muted" id="createdLine"></p>
+
+            <div class="alert" role="alert" hidden id="alert"></div>
+
+            <div class="ticket-actions" id="actions"></div>
+
+            <form id="mrForm" class="card mr-form" hidden>
+                <div class="alert" role="alert" hidden></div>
+                <div class="add-field">
+                    <label for="mrUrlInput">URL Merge Request</label>
+                    <input type="url" id="mrUrlInput" name="url" required maxlength="2048"
+                           placeholder="https://git.example.org/repo/-/merge_requests/1" autocomplete="off">
+                </div>
+                <div class="add-actions">
+                    <button type="submit" class="btn btn-primary">Прикрепить MR</button>
+                    <button type="button" class="btn" id="mrCancelBtn">Отмена</button>
+                </div>
+            </form>
+
+            <div class="ticket-layout">
+                <section class="ticket-main">
+                    <h2>Описание</h2>
+                    <p class="pre-wrap" id="description"></p>
+
+                    <template id="stepsTemplate">
+                        <h2>Шаги воспроизведения</h2>
+                        <p class="pre-wrap" id="steps"></p>
+                    </template>
+
+                    <h2>Вложения</h2>
+                    <ul class="attachment-list" id="attachments"></ul>
+
+                    <p class="mr-line" id="mrLine" hidden>
+                        <span class="mr-label">Merge Request:</span>
+                        <a id="mrLink" target="_blank" rel="noopener"></a>
+                    </p>
+
+                    <h2>Комментарии · <span id="commentCount">0</span></h2>
+                    <div id="comments"></div>
+
+                    <form id="commentForm" class="card comment-form">
+                        <p class="reply-line" hidden>
+                            Ответ <span id="replyTarget"></span>
+                            <button type="button" id="replyCancel">&times;</button>
+                        </p>
+                        <div class="alert" role="alert" hidden></div>
+                        <textarea id="commentText" rows="3" required
+                                  placeholder="Ответить или добавить комментарий&hellip;" maxlength="5000"></textarea>
+                        <div class="comment-form-actions">
+                            <button type="submit" class="btn btn-primary">Отправить</button>
+                        </div>
+                    </form>
+                </section>
+
+                <aside class="ticket-aside">
+                    <div class="card props-card">
+                        <h2>Свойства</h2>
+                        <dl class="props">
+                            <dt>Статус</dt><dd id="propStatus"></dd>
+                            <dt>Приоритет</dt><dd id="propPriority"></dd>
+                            <dt>Исполнитель</dt><dd id="propAssignee"></dd>
+                            <dt>Автор</dt><dd id="propReporter"></dd>
+                            <dt>Дедлайн</dt><dd id="propDeadline"></dd>
+                            <dt>Релиз</dt><dd id="propRelease"></dd>
+                        </dl>
+                        <h2>Активность</h2>
+                        <ul class="activity" id="activity">
+                            <li class="muted">Загрузка&hellip;</li>
+                        </ul>
+                    </div>
+                </aside>
+            </div>
+        </main>
+    </div>
+
+    <script type="module">
+        import { api, ApiError, ROLE_LABELS, initials, requireUser, showError } from "/app.js";
+        import { renderQueueSidebar, loadTickets, isActive } from "/queue-sidebar.js";
+
+        const params = new URLSearchParams(location.search);
+        const ticketId = params.get("id");
+
+        const alertEl = document.getElementById("alert");
+        const titleEl = document.getElementById("title");
+        const statusChip = document.getElementById("statusChip");
+        const prioChip = document.getElementById("prioChip");
+        const createdLine = document.getElementById("createdLine");
+        const descriptionEl = document.getElementById("description");
+        const stepsTemplate = document.getElementById("stepsTemplate");
+        const attachmentsEl = document.getElementById("attachments");
+        const mrLine = document.getElementById("mrLine");
+        const mrLink = document.getElementById("mrLink");
+        const mrForm = document.getElementById("mrForm");
+        const mrAlert = mrForm.querySelector(".alert");
+        const mrSubmit = mrForm.querySelector("button[type=submit]");
+        const commentsEl = document.getElementById("comments");
+        const commentCount = document.getElementById("commentCount");
+        const commentForm = document.getElementById("commentForm");
+        const commentAlert = commentForm.querySelector(".alert");
+        const commentText = document.getElementById("commentText");
+        const replyLine = commentForm.querySelector(".reply-line");
+        const replyTarget = document.getElementById("replyTarget");
+        const actionsEl = document.getElementById("actions");
+        const activityEl = document.getElementById("activity");
+
+        const STATUS_LABELS = {
+            OPEN: "OPEN",
+            IN_PROGRESS: "IN PROGRESS",
+            READY_FOR_REVIEW: "REVIEW",
+            REOPENED: "REOPENED",
+            CLOSED: "CLOSED",
+            ARCHIVED: "ARCHIVED",
+        };
+
+        const PRIO_CODES = {
+            CRITICAL: "P1",
+            HIGH: "P2",
+            MEDIUM: "P3",
+            LOW: "P4",
+        };
+
+        const EVENT_LABELS = {
+            CREATED: "создал",
+            ASSIGNED: "назначил исполнителем",
+            TAKEN: "взял в работу",
+            DECLINED: "отклонил",
+            FIX_SUBMITTED: "отправил исправление",
+            REOPENED: "вернул на доработку",
+            CLOSED: "закрыл",
+            ARCHIVED: "архивировал",
+        };
+
+        let ctx = null;
+        let ticket = null;
+        let ticketsForSidebar = [];
+        let replyToId = null;
+
+        function el(tag, className, text) {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text !== undefined) node.textContent = text;
+            return node;
+        }
+
+        function formatDate(value) {
+            return new Date(value).toLocaleDateString("ru-RU");
+        }
+
+        function formatDateTime(value) {
+            const d = new Date(value);
+            return `${d.toLocaleDateString("ru-RU")} ${d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`;
+        }
+
+        function formatShortDate(value) {
+            const d = new Date(value);
+            return `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}`;
+        }
+
+        function formatShortDateTime(value) {
+            const d = new Date(value);
+            const hh = String(d.getHours()).padStart(2, "0");
+            const mm = String(d.getMinutes()).padStart(2, "0");
+            return `${formatShortDate(value)} ${hh}:${mm}`;
+        }
+
+        function fileOf(url) {
+            try {
+                const last = new URL(url).pathname.split("/").filter(Boolean).pop();
+                return last ? decodeURIComponent(last) : url;
+            } catch {
+                return url;
+            }
+        }
+
+        function mrRef(url) {
+            const last = fileOf(url);
+            return /^\d+$/.test(last) ? `!${last}` : last;
+        }
+
+        function myRole() {
+            return ctx.project.members.find((m) => m.user.id === ctx.me.id)?.role;
+        }
+
+        function isManager() { return myRole() === "PROJECT_MANAGER"; }
+        function isDeveloper() { return myRole() === "DEVELOPER"; }
+        function isTester() { return myRole() === "TESTER"; }
+        function isAssignee() { return ticket.assignee?.id === ctx.me.id; }
+
+        function canTake() {
+            return isDeveloper() && isAssignee()
+                && (ticket.status === "OPEN" || ticket.status === "REOPENED");
+        }
+
+        function canSubmitFix() {
+            return isDeveloper() && isAssignee() && ticket.status === "IN_PROGRESS";
+        }
+
+        function canClose() {
+            return isTester() && ticket.status === "READY_FOR_REVIEW";
+        }
+
+        function canReopen() {
+            return isTester() && ticket.status === "READY_FOR_REVIEW";
+        }
+
+        function canArchive() {
+            return isManager() && ticket.status === "CLOSED";
+        }
+
+        async function runAction(button, fn) {
+            button.disabled = true;
+            try {
+                await fn();
+            } catch (e) {
+                if (e?.message !== "cancelled") {
+                    showError(alertEl, e instanceof ApiError ? e.message : "Не удалось выполнить действие");
+                }
+            } finally {
+                button.disabled = false;
+                await reload();
+            }
+        }
+
+        function actionButton(label, primary, fn) {
+            const btn = el("button", primary ? "btn btn-primary" : "btn", label);
+            btn.type = "button";
+            btn.addEventListener("click", () => runAction(btn, fn));
+            return btn;
+        }
+
+        function renderActions() {
+            actionsEl.replaceChildren();
+
+            if (canSubmitFix()) {
+                actionsEl.append(actionButton("Прикрепить MR", false, () => {
+                    mrForm.hidden = false;
+                    document.getElementById("mrUrlInput").focus();
+                }));
+                actionsEl.append(actionButton("Передать на проверку", true, async () => {
+                    const url = ticket.mergeRequestUrl
+                        ?? document.getElementById("mrUrlInput").value;
+                    if (!url) {
+                        mrForm.hidden = false;
+                        document.getElementById("mrUrlInput").focus();
+                        return;
+                    }
+                    await api(`/tickets/${ticket.id}/submit-fix`, {
+                        method: "POST",
+                        body: { url },
+                    });
+                }));
+            }
+
+            if (canTake()) {
+                actionsEl.append(actionButton("Взять в работу", true, async () => {
+                    await api(`/tickets/${ticket.id}/take`, { method: "POST" });
+                }));
+                actionsEl.append(actionButton("Отклонить", false, async () => {
+                    const reason = prompt("Причина отказа:");
+                    if (reason === null) throw new Error("cancelled");
+                    await api(`/tickets/${ticket.id}/decline`, { method: "POST", body: { reason } });
+                }));
+            }
+
+            if (canClose()) {
+                actionsEl.append(actionButton("Закрыть тикет", true, async () => {
+                    await api(`/tickets/${ticket.id}/close`, { method: "POST" });
+                }));
+            }
+
+            if (canReopen()) {
+                actionsEl.append(actionButton("Вернуть на доработку", false, async () => {
+                    const reason = prompt("Причина доработки:");
+                    if (reason === null) throw new Error("cancelled");
+                    await api(`/tickets/${ticket.id}/reopen`, { method: "POST", body: { reason } });
+                }));
+            }
+
+            if (canArchive()) {
+                actionsEl.append(actionButton("В архив", false, async () => {
+                    await api(`/tickets/${ticket.id}/archive`, { method: "POST" });
+                }));
+            }
+        }
+
+        function renderHead() {
+            document.title = `${ticket.id.slice(0, 8).toUpperCase()} · BugTrack`;
+            titleEl.textContent = ticket.title;
+            statusChip.textContent = STATUS_LABELS[ticket.status] ?? ticket.status;
+            statusChip.className = `badge status-chip s-${ticket.status}`;
+            prioChip.textContent = PRIO_CODES[ticket.priority] ?? ticket.priority;
+            prioChip.className = `badge prio-chip p-${ticket.priority}`;
+            createdLine.textContent =
+                `Создан ${ticket.reporter.fullName} · ${formatDateTime(ticket.createdAt)}`;
+            descriptionEl.textContent = ticket.description || "—";
+
+            const existingSteps = document.getElementById("stepsBlock");
+            if (existingSteps) existingSteps.remove();
+            if (ticket.stepsToReproduce) {
+                const node = stepsTemplate.content.cloneNode(true);
+                const block = el("div");
+                block.id = "stepsBlock";
+                block.append(...node.children);
+                block.querySelector("#steps").textContent = ticket.stepsToReproduce;
+                descriptionEl.after(block);
+            }
+
+            document.getElementById("propStatus").textContent = STATUS_LABELS[ticket.status] ?? ticket.status;
+            document.getElementById("propPriority").textContent = PRIO_CODES[ticket.priority] ?? ticket.priority;
+            document.getElementById("propAssignee").textContent = ticket.assignee?.fullName ?? "Не назначен";
+            document.getElementById("propReporter").textContent = ticket.reporter.fullName;
+            document.getElementById("propDeadline").textContent = ticket.deadline ? formatDate(ticket.deadline) : "—";
+            document.getElementById("propRelease").textContent = ticket.release?.version ?? "—";
+        }
+
+        function renderAttachments() {
+            attachmentsEl.replaceChildren();
+            const items = ticket.attachments ?? [];
+            items.forEach((a, i) => {
+                if (i > 0) attachmentsEl.append("  ");
+                const item = el("span", "attachment-item");
+                item.append(el("span", "attachment-kind", a.type));
+                item.append(el("span", null, " · "));
+                const link = el("a", null, fileOf(a.url));
+                link.href = a.url;
+                link.target = "_blank";
+                link.rel = "noopener";
+                item.append(link);
+                attachmentsEl.append(item);
+            });
+            if (items.length === 0) {
+                attachmentsEl.append(el("li", "muted", "Вложений нет."));
+            }
+
+            if (ticket.mergeRequestUrl) {
+                mrLine.hidden = false;
+                mrLink.href = ticket.mergeRequestUrl;
+                mrLink.textContent = mrRef(ticket.mergeRequestUrl);
+            } else {
+                mrLine.hidden = true;
+            }
+        }
+
+        function startReply(c) {
+            replyToId = c.id;
+            replyTarget.textContent = c.author.fullName;
+            replyLine.hidden = false;
+            commentText.focus();
+        }
+
+        function cancelReply() {
+            replyToId = null;
+            replyLine.hidden = true;
+        }
+
+        function deleteButton(c) {
+            const btn = el("button", "btn btn-danger comment-delete", "Удалить");
+            btn.type = "button";
+            btn.addEventListener("click", async () => {
+                btn.disabled = true;
+                try {
+                    await api(`/tickets/${ticketId}/comments/${c.id}`, { method: "DELETE" });
+                    await reload();
+                } catch (e) {
+                    showError(commentAlert, e instanceof ApiError ? e.message : "Не удалось удалить комментарий");
+                    btn.disabled = false;
+                }
+            });
+            return btn;
+        }
+
+        function authorNameOf(commentId) {
+            for (const root of ticket.comments ?? []) {
+                if (root.id === commentId) return root.author.fullName;
+                for (const reply of root.replies ?? []) {
+                    if (reply.id === commentId) return reply.author.fullName;
+                }
+            }
+            return null;
+        }
+
+        function commentCard(c) {
+            const card = el("article", "comment-card");
+            const head = el("p", "comment-head");
+            head.append(el("span", "comment-author", c.author.fullName));
+            head.append(el("span", null, ` · ${formatShortDateTime(c.createdAt)}`));
+            if (c.parentId) {
+                const target = authorNameOf(c.parentId);
+                if (target) head.append(el("span", null, ` · Ответ ${target}`));
+            }
+            card.append(head);
+            const body = el("div", "comment-body");
+            body.append(el("p", "comment-text pre-wrap", c.text));
+            if (c.author.id === ctx.me.id && ticket.status !== "ARCHIVED") {
+                body.append(deleteButton(c));
+            }
+            card.append(body);
+            return card;
+        }
+
+        function renderComments() {
+            const roots = ticket.comments ?? [];
+            const flat = [];
+            for (const root of roots) {
+                flat.push(root);
+                for (const reply of root.replies ?? []) flat.push(reply);
+            }
+            commentCount.textContent = String(flat.length);
+            commentsEl.replaceChildren();
+            if (flat.length === 0) {
+                commentsEl.append(el("p", "muted", "Комментариев пока нет."));
+                return;
+            }
+            commentsEl.append(...flat.map(commentCard));
+        }
+
+        function renderActivity(events) {
+            activityEl.replaceChildren();
+            if (events.length === 0) {
+                activityEl.append(el("li", "muted", "Событий пока нет."));
+                return;
+            }
+            for (const e of events) {
+                const li = el("li");
+                li.append(el("span", "activity-actor", e.actor.fullName));
+                li.append(el("span", null, ` ${EVENT_LABELS[e.type] ?? e.type}`));
+                if (e.note && e.type !== "ASSIGNED") {
+                    li.append(el("span", null, ` ${e.type === "FIX_SUBMITTED" ? mrRef(e.note) : e.note}`));
+                }
+                li.append(el("span", "muted", ` · ${formatShortDate(e.occurredAt)}`));
+                activityEl.append(li);
+            }
+        }
+
+        function renderSidebar() {
+            if (!ticketsForSidebar.length) return;
+            renderQueueSidebar(
+                document.getElementById("sidebar"),
+                ticketsForSidebar,
+                ctx.project.id,
+                ctx.me,
+            );
+            for (const item of document.querySelectorAll("#sidebar .queue-item")) {
+                if (item.href.endsWith(ticket.id)) item.classList.add("active");
+            }
+        }
+
+        async function reload() {
+            const { ticket: t } = await api(`/tickets/${ticketId}`);
+            ticket = t;
+            const { events } = await api(`/tickets/${ticketId}/events`);
+            renderHead();
+            renderAttachments();
+            renderComments();
+            renderActivity(events);
+            renderActions();
+            renderSidebar();
+        }
+
+        commentForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            commentAlert.hidden = true;
+            const button = commentForm.querySelector("button[type=submit]");
+            button.disabled = true;
+            try {
+                await api(`/tickets/${ticketId}/comments`, {
+                    method: "POST",
+                    body: { text: commentText.value, parentId: replyToId },
+                });
+                commentText.value = "";
+                cancelReply();
+                await reload();
+            } catch (e) {
+                showError(commentAlert, e instanceof ApiError ? e.message : "Не удалось отправить комментарий");
+            } finally {
+                button.disabled = false;
+            }
+        });
+
+        document.getElementById("replyCancel").addEventListener("click", cancelReply);
+
+        mrForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            mrAlert.hidden = true;
+            mrSubmit.disabled = true;
+            const url = document.getElementById("mrUrlInput").value;
+            try {
+                await api(`/tickets/${ticketId}/merge-request`, {
+                    method: "POST",
+                    body: { url },
+                });
+                mrForm.reset();
+                mrForm.hidden = true;
+                await reload();
+            } catch (e) {
+                showError(mrAlert, e instanceof ApiError ? e.message : "Не удалось прикрепить MR");
+                mrSubmit.disabled = false;
+            }
+        });
+
+        document.getElementById("mrCancelBtn").addEventListener("click", () => {
+            mrForm.reset();
+            mrAlert.hidden = true;
+            mrForm.hidden = true;
+        });
+
+        if (!ticketId) {
+            location.replace("/projects.html");
+        } else {
+            const me = await requireUser();
+            if (me) {
+                try {
+                    const { ticket: t } = await api(`/tickets/${ticketId}`);
+                    ticket = t;
+                } catch (e) {
+                    if (e instanceof ApiError && e.status === 401) location.replace("/login.html");
+                    else location.replace("/projects.html");
+                }
+            }
+
+            if (ticket) {
+                const { project } = await api(`/projects/${ticket.projectId}`);
+                const role = project.members.find((m) => m.user.id === me.id)?.role;
+                ctx = { me, project, role };
+
+                for (const a of document.querySelectorAll("[data-project-tab]")) {
+                    a.href = `${a.dataset.projectTab}?id=${project.id}`;
+                }
+                for (const pill of document.querySelectorAll(".proj-pill")) {
+                    pill.textContent = project.name;
+                    pill.hidden = false;
+                }
+                for (const chip of document.querySelectorAll(".role-chip")) {
+                    chip.textContent = ROLE_LABELS[role] ?? "";
+                    chip.hidden = !role;
+                }
+                for (const avatar of document.querySelectorAll(".avatar")) {
+                    avatar.textContent = initials(me.fullName);
+                }
+                document.getElementById("backLink").href = `/queue.html?id=${project.id}`;
+                document.getElementById("crumbProject").textContent = project.name;
+                document.getElementById("crumbProject").href = `/project.html?id=${project.id}`;
+                document.getElementById("crumbTicket").textContent = ticket.id.slice(0, 8).toUpperCase();
+                document.getElementById("notifLink").href = "/notifications.html";
+
+                try {
+                    ticketsForSidebar = await loadTickets(project.id);
+                } catch {
+                    ticketsForSidebar = [];
+                }
+                await reload();
+            }
+        }
+    </script>
+</body>
+</html>

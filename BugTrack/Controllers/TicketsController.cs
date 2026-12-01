@@ -80,6 +80,17 @@ public sealed class TicketsController : ApiControllerBase
         return StatusCode(StatusCodes.Status201Created, new CommentResponse(comment));
     }
 
+    [HttpDelete("tickets/{id}/comments/{commentId}")]
+    public async Task<IActionResult> RemoveComment(Guid id, Guid commentId, CancellationToken ct)
+    {
+        await _tickets.RemoveCommentAsync(id, CurrentUserId, commentId, ct);
+        return NoContent();
+    }
+
+    [HttpPost("tickets/{id}/merge-request")]
+    public async Task<ActionResult<TicketResponse>> AttachMergeRequest(Guid id, SubmitFixRequest request, CancellationToken ct) =>
+        new TicketResponse(await _tickets.AttachMergeRequestAsync(id, CurrentUserId, request.Url, ct));
+
     [HttpPost("tickets/{id}/attachments")]
     public async Task<ActionResult<AttachmentResponse>> AddAttachment(Guid id, AddAttachmentRequest request, CancellationToken ct)
     {

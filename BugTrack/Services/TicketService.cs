@@ -168,6 +168,21 @@ public sealed class TicketService : ITicketService
         return attachment.ToDto();
     }
 
+    public async Task RemoveCommentAsync(Guid ticketId, Guid actorId, Guid commentId, CancellationToken ct = default)
+    {
+        var (ticket, actor) = await LoadAsync(ticketId, actorId, ct);
+        ticket.RemoveComment(commentId, actor);
+        await _tickets.SaveAsync(ticket, ct);
+    }
+
+    public async Task<TicketDto> AttachMergeRequestAsync(Guid ticketId, Guid developerId, string url, CancellationToken ct = default)
+    {
+        var (ticket, developer) = await LoadAsync(ticketId, developerId, ct);
+        ticket.SetMergeRequestUrl(developer, url);
+        await _tickets.SaveAsync(ticket, ct);
+        return ticket.ToDto();
+    }
+
     private async Task<TicketDto> PersistTransitionAsync(
         Ticket ticket, User actor, TicketEventType type, string? note, CancellationToken ct)
     {

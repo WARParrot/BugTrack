@@ -35,13 +35,41 @@
         <main class="content">
             <div class="page-head">
                 <h1 id="title">Участники</h1>
+                <button type="button" id="addMemberBtn" class="btn btn-primary" hidden>Добавить участника</button>
             </div>
+
             <div class="alert" role="alert" hidden id="alert"></div>
+
+            <div class="card" id="addCard" hidden>
+                <form id="addForm">
+                    <div class="alert" role="alert" hidden></div>
+                    <div class="add-row">
+                        <div class="add-field">
+                            <label for="addEmail">Email</label>
+                            <input type="email" id="addEmail" name="email" required
+                                   placeholder="user@company.ru" autocomplete="off">
+                        </div>
+                        <div class="add-field">
+                            <label for="addRole">Роль</label>
+                            <select id="addRole" name="role">
+                                <option value="DEVELOPER">Разработчик</option>
+                                <option value="TESTER">Тестировщик</option>
+                                <option value="PROJECT_MANAGER">Менеджер</option>
+                            </select>
+                        </div>
+                        <div class="add-actions">
+                            <button type="submit" class="btn btn-primary">Добавить</button>
+                            <button type="button" class="btn" id="addCancelBtn">Отмена</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
             <div class="card">
                 <p class="muted" id="status">Загрузка…</p>
                 <table hidden>
                     <thead>
-                        <tr><th>Имя</th><th>Email</th><th>Роль</th></tr>
+                        <tr><th>Участник</th><th>Роль</th><th>Действия</th></tr>
                     </thead>
                     <tbody></tbody>
                 </table>
@@ -50,37 +78,194 @@
     </div>
 
     <script type="module">
-        import { ApiError, initProjectPage, ROLE_LABELS, showError } from "/app.js";
+        import { api, ApiError, initProjectPage, ROLE_LABELS, showError } from "/app.js";
 
-        const ctx = await initProjectPage();
-        if (ctx) {
-            const alertEl = document.getElementById("alert");
-            const statusEl = document.getElementById("status");
-            const table = document.querySelector("table");
-            const tbody = table.querySelector("tbody");
+        const MANAGER = "PROJECT_MANAGER";
+        const EDITABLE = new Set(["DEVELOPER", "TESTER", MANAGER]);
+        const alertEl = document.getElementById("alert");
+        const statusEl = document.getElementById("status");
+        const table = document.querySelector("table");
+        const tbody = table.querySelector("tbody");
+        const addBtn = document.getElementById("addMemberBtn");
+        const addCard = document.getElementById("addCard");
+        const addForm = document.getElementById("addForm");
+        const addAlert = addForm.querySelector(".alert");
+        const addSubmit = addForm.querySelector("button[type=submit]");
 
-            document.getElementById("title").textContent = `Участники · ${ctx.project.name}`;
+        let ctx = null;
+        let adminMode = false;
 
-            try {
-                if (ctx.project.members.length === 0) {
-                    statusEl.textContent = "Участников нет.";
-                } else {
-                    const rows = ctx.project.members.map((m) => {
-                        const tr = document.createElement("tr");
-                        for (const text of [m.user.fullName, m.user.email, ROLE_LABELS[m.role] ?? m.role]) {
-                            const td = document.createElement("td");
-                            td.textContent = text;
-                            tr.append(td);
-                        }
-                        return tr;
-                    });
-                    tbody.replaceChildren(...rows);
-                    table.hidden = false;
-                    statusEl.hidden = true;
+        function initialsOf(fullName) {
+            const parts = String(fullName).trim().split(/\s+/).filter(Boolean);
+            return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase();
+        }
+
+        function cell(content) {
+            const td = document.createElement("td");
+            if (typeof content === "string") td.textContent = content;
+            else td.append(content);
+            return td;
+        }
+
+        function memberCell(m) {
+            const wrap = document.createElement("div");
+            wrap.className = "member";
+            const avatar = document.createElement("span");
+            avatar.className = "member-avatar";
+            avatar.textContent = initialsOf(m.user.fullName);
+            wrap.append(avatar);
+            const text = document.createElement("div");
+            const name = document.createElement("p");
+            name.className = "member-name";
+            name.textContent = m.user.fullName;
+            const email = document.createElement("p");
+            email.className = "member-email";
+            email.textContent = m.user.email;
+            text.append(name, email);
+            wrap.append(text);
+            return cell(wrap);
+        }
+
+        function roleCell(m) {
+            if (adminMode && EDITABLE.has(m.role) && m.user.id !== ctx.me.id) {
+                const select = document.createElement("select");
+                select.className = "role-select";
+                select.setAttribute("aria-label", "Роль участника");
+                for (const [value, label] of Object.entries(ROLE_LABELS)) {
+                    const option = document.createElement("option");
+                    option.value = value;
+                    option.textContent = label;
+                    if (value === m.role) option.selected = true;
+                    select.append(option);
                 }
+                select.addEventListener("change", () => changeRole(m, select));
+                return cell(select);
+            }
+            return cell(ROLE_LABELS[m.role] ?? m.role);
+        }
+
+        function actionsCell(m) {
+            if (adminMode && EDITABLE.has(m.role) && m.user.id !== ctx.me.id) {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "btn btn-danger";
+                btn.textContent = "Удалить";
+                btn.addEventListener("click", () => removeMember(m));
+                return cell(btn);
+            }
+            return cell("—");
+        }
+
+        function buildRow(m) {
+            const tr = document.createElement("tr");
+            tr.append(memberCell(m), roleCell(m), actionsCell(m));
+            return tr;
+        }
+
+        function sortedMembers(members) {
+            return [...members].sort((a, b) => {
+                const rank = (role) => (role === MANAGER ? 0 : 1);
+                return rank(a.role) - rank(b.role)
+                    || a.user.fullName.localeCompare(b.user.fullName, "ru");
+            });
+        }
+
+        function render() {
+            const members = ctx.project.members;
+            if (members.length === 0) {
+                statusEl.textContent = "Участников нет.";
+                statusEl.hidden = false;
+                table.hidden = true;
+                tbody.replaceChildren();
+                return;
+            }
+            tbody.replaceChildren(...sortedMembers(members).map(buildRow));
+            table.hidden = false;
+            statusEl.hidden = true;
+        }
+
+        async function reload() {
+            const { project } = await api(`/projects/${ctx.project.id}`);
+            ctx.project = project;
+            render();
+        }
+
+        async function changeRole(m, select) {
+            const role = select.value;
+            select.disabled = true;
+            try {
+                await api(`/projects/${ctx.project.id}/members/${m.user.id}`, {
+                    method: "PATCH",
+                    body: { role },
+                });
+                await reload();
             } catch (e) {
-                statusEl.hidden = true;
-                showError(alertEl, e instanceof ApiError ? e.message : "Не удалось загрузить участников");
+                select.value = m.role;
+                showError(alertEl, e instanceof ApiError ? e.message : "Не удалось изменить роль");
+            } finally {
+                select.disabled = false;
+            }
+        }
+
+        async function removeMember(m) {
+            if (!confirm(`Удалить участника ${m.user.fullName}?`)) return;
+            try {
+                await api(`/projects/${ctx.project.id}/members/${m.user.id}`, { method: "DELETE" });
+                await reload();
+            } catch (e) {
+                showError(alertEl, e instanceof ApiError ? e.message : "Не удалось удалить участника");
+            }
+        }
+
+        function toggleAddForm(show) {
+            addCard.hidden = !show;
+            addBtn.hidden = show;
+            if (show) {
+                addForm.reset();
+                addAlert.hidden = true;
+                document.getElementById("addEmail").focus();
+            }
+        }
+
+        addBtn.addEventListener("click", () => toggleAddForm(addCard.hidden));
+
+        document.getElementById("addCancelBtn").addEventListener("click", () => toggleAddForm(false));
+
+        addForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            addAlert.hidden = true;
+            addSubmit.disabled = true;
+            const data = Object.fromEntries(new FormData(addForm));
+            try {
+                await api(`/projects/${ctx.project.id}/members`, {
+                    method: "POST",
+                    body: { email: data.email, role: data.role },
+                });
+                addForm.reset();
+                await reload();
+                toggleAddForm(false);
+            } catch (e) {
+                showError(addAlert, e instanceof ApiError ? e.message : "Не удалось добавить участника");
+                addSubmit.disabled = false;
+            }
+        });
+
+        ctx = await initProjectPage();
+        if (ctx) {
+            adminMode = ctx.role === MANAGER && ctx.me.isAdmin;
+
+            if (ctx.role !== MANAGER) {
+                location.replace(`/project.html?id=${ctx.project.id}`);
+            } else {
+                document.getElementById("title").textContent = `Участники проекта ${ctx.project.name}`;
+                addBtn.hidden = false;
+
+                try {
+                    render();
+                } catch (e) {
+                    statusEl.hidden = true;
+                    showError(alertEl, e instanceof ApiError ? e.message : "Не удалось загрузить участников");
+                }
             }
         }
     </script>

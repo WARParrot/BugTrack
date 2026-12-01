@@ -28,26 +28,30 @@
     </header>
 
     <div class="layout">
-        <aside class="sidebar">
-            <h2>Разделы</h2>
-            <a class="side-link" href="/projects.html">Все проекты</a>
-        </aside>
+        <aside class="sidebar" id="sidebar"></aside>
         <main class="content">
             <div class="page-head">
-                <h1 id="title">Очередь</h1>
+                <div>
+                    <h1 id="title">Очередь тикетов</h1>
+                    <p class="muted" id="ticketCount"></p>
+                </div>
+                <a class="btn btn-primary" id="newTicketBtn" hidden>+ Новый тикет</a>
             </div>
+
             <div class="alert" role="alert" hidden id="alert"></div>
+
             <div class="card">
                 <p class="muted" id="status">Загрузка…</p>
                 <table hidden>
                     <thead>
                         <tr>
-                            <th>Тикет</th>
+                            <th>ID</th>
                             <th>Название</th>
                             <th>Статус</th>
                             <th>Приоритет</th>
                             <th>Исполнитель</th>
                             <th>Дедлайн</th>
+                            <th>МР</th>
                         </tr>
                     </thead>
                     <tbody></tbody>
@@ -57,49 +61,76 @@
     </div>
 
     <script type="module">
-        import { api, ApiError, initProjectPage, showError } from "/app.js";
+        import { ApiError, initProjectPage, showError } from "/app.js";
+        import { isActive, loadTickets, renderQueueSidebar } from "/queue-sidebar.js";
 
         const ctx = await initProjectPage();
         if (ctx) {
+            const { me, project, role } = ctx;
             const params = new URLSearchParams(location.search);
             const alertEl = document.getElementById("alert");
             const statusEl = document.getElementById("status");
             const table = document.querySelector("table");
             const tbody = table.querySelector("tbody");
+            const titleEl = document.getElementById("title");
+            const countEl = document.getElementById("ticketCount");
+            const newTicketBtn = document.getElementById("newTicketBtn");
+
+            if (role === "PROJECT_MANAGER") {
+                newTicketBtn.href = `/new-ticket.html?id=${project.id}`;
+                newTicketBtn.hidden = false;
+            }
+
+            function code(t) {
+                return t.id.split("-")[0].toUpperCase();
+            }
+
+            function statusLabel(t) {
+                return t.status === "READY_FOR_REVIEW" ? "REVIEW" : t.status;
+            }
+
+            function row(t) {
+                const tr = document.createElement("tr");
+                const cells = [
+                    code(t),
+                    t.title,
+                    statusLabel(t),
+                    t.priority,
+                    t.assignee?.fullName ?? "Не назначен",
+                    t.deadline ? new Date(t.deadline).toLocaleDateString("ru-RU") : "—",
+                    t.mergeRequestUrl ? "MR" : "—",
+                ];
+                cells.forEach((text, i) => {
+                    const td = document.createElement("td");
+                    if (i === 0) td.className = "t-code";
+                    if (i === 2) td.className = `t-status s-${t.status}`;
+                    if (i === 3) td.className = `t-prio p-${t.priority}`;
+                    td.textContent = text;
+                    tr.append(td);
+                });
+                return tr;
+            }
 
             try {
-                const { tickets } = await api(`/projects/${ctx.project.id}/tickets`);
+                const tickets = await loadTickets(project.id);
 
                 const status = params.get("status");
                 let list = status
                     ? tickets.filter((t) => t.status === status)
-                    : tickets.filter((t) => t.status !== "CLOSED" && t.status !== "ARCHIVED");
-                if (params.get("assigned")) list = list.filter((t) => t.assignee?.id === ctx.me.id);
+                    : tickets.filter(isActive);
+                if (params.get("assigned")) list = list.filter((t) => t.assignee?.id === me.id);
                 if (params.get("fixed")) list = list.filter((t) => t.mergeRequestUrl);
 
-                document.getElementById("title").textContent =
-                    `Очередь · ${ctx.project.name}${status ? ` · ${status}` : ""}`;
+                renderQueueSidebar(document.getElementById("sidebar"), tickets, project.id, me);
+
+                titleEl.textContent = status ? `Очередь · ${project.name}` : "Очередь тикетов";
+                const n = list.length;
+                countEl.textContent = `${n} ${n % 10 === 1 && n % 100 !== 11 ? "тикет" : "тикета"}`;
 
                 if (list.length === 0) {
                     statusEl.textContent = "Тикетов нет.";
                 } else {
-                    const rows = list.map((t) => {
-                        const tr = document.createElement("tr");
-                        for (const text of [
-                            t.id.split("-")[0].toUpperCase(),
-                            t.title,
-                            t.status,
-                            t.priority,
-                            t.assignee?.fullName ?? "Не назначен",
-                            t.deadline ? new Date(t.deadline).toLocaleDateString("ru-RU") : "—",
-                        ]) {
-                            const td = document.createElement("td");
-                            td.textContent = text;
-                            tr.append(td);
-                        }
-                        return tr;
-                    });
-                    tbody.replaceChildren(...rows);
+                    tbody.replaceChildren(...list.map(row));
                     table.hidden = false;
                     statusEl.hidden = true;
                 }

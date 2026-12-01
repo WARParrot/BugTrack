@@ -7,6 +7,7 @@ public sealed record AttachmentDto(Guid Id, AttachmentType Type, string Url, Use
 
 public sealed record CommentDto(
     Guid Id,
+    Guid? ParentId,
     UserDto Author,
     string Text,
     DateTime CreatedAt,

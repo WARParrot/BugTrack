@@ -106,7 +106,7 @@ export async function initProjectPage() {
 
   let project;
   try {
-    project = await api(`/projects/${id}`);
+    project = (await api(`/projects/${id}`)).project;
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) location.replace("/login.html");
     else location.replace("/projects.html");

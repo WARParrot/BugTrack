@@ -1,5 +1,6 @@
 namespace BugTrack.Models;
 
+//Разобраться с композицией между сущностями
 public sealed class Deadline
 {
     private Deadline() { }
