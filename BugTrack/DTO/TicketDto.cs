@@ -16,6 +16,7 @@ public sealed record CommentDto(
 public sealed record TicketDto(
     Guid Id,
     Guid ProjectId,
+    int Number,
     string Title,
     string Description,
     string StepsToReproduce,
@@ -23,6 +24,7 @@ public sealed record TicketDto(
     TicketPriority Priority,
     UserDto Reporter,
     UserDto? Assignee,
+    UserDto? Reviewer,
     DateTime? Deadline,
     ReleaseDto? Release,
     string? MergeRequestUrl,

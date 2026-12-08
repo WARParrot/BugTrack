@@ -39,8 +39,8 @@ function filterRow(label, count, projectId, query) {
     return a;
 }
 
-function previewCard(ticket) {
-    const card = el("a", "queue-item");
+function previewCard(ticket, isActiveItem = false) {
+    const card = el("a", isActiveItem ? "queue-item active" : "queue-item");
     card.href = `/ticket.html?id=${ticket.id}`;
 
     const top = el("p", "queue-top");
@@ -62,7 +62,7 @@ function previewCard(ticket) {
     return card;
 }
 
-export function renderQueueSidebar(container, tickets, projectId, me) {
+export function renderQueueSidebar(container, tickets, projectId, me, selectedTicketId = null) {
     container.replaceChildren();
 
     const heading = el("h2", null, "Очереди");
@@ -78,7 +78,7 @@ export function renderQueueSidebar(container, tickets, projectId, me) {
 
     const nav = el("div");
     nav.id = "queueNav";
-    for (const ticket of active) nav.append(previewCard(ticket));
+    for (const ticket of active) nav.append(previewCard(ticket, ticket.id === selectedTicketId));
 
     container.append(heading, filters, countHeading, nav);
 }

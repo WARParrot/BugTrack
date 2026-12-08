@@ -102,9 +102,11 @@
                             <dt>Статус</dt><dd id="propStatus"></dd>
                             <dt>Приоритет</dt><dd id="propPriority"></dd>
                             <dt>Исполнитель</dt><dd id="propAssignee"></dd>
+                            <dt>Проверяет</dt><dd id="propReviewer"></dd>
                             <dt>Автор</dt><dd id="propReporter"></dd>
                             <dt>Дедлайн</dt><dd id="propDeadline"></dd>
                             <dt>Релиз</dt><dd id="propRelease"></dd>
+                            <dt>Merge Request</dt><dd id="propMr"></dd>
                         </dl>
                         <h2>Активность</h2>
                         <ul class="activity" id="activity">
@@ -168,6 +170,7 @@
             TAKEN: "взял в работу",
             DECLINED: "отклонил",
             FIX_SUBMITTED: "отправил исправление",
+            REVIEW_STARTED: "начал проверку",
             REOPENED: "вернул на доработку",
             CLOSED: "закрыл",
             ARCHIVED: "архивировал",
@@ -176,6 +179,7 @@
         let ctx = null;
         let ticket = null;
         let ticketsForSidebar = [];
+        let releases = [];
         let replyToId = null;
 
         function el(tag, className, text) {
@@ -242,7 +246,16 @@
             return isTester() && ticket.status === "READY_FOR_REVIEW";
         }
 
+        function canStartReview() {
+            return isTester() && ticket.status === "READY_FOR_REVIEW"
+                && ticket.reviewer?.id !== ctx.me.id;
+        }
+
         function canReopen() {
+            return isTester() && ticket.status === "READY_FOR_REVIEW";
+        }
+
+        function canPickRelease() {
             return isTester() && ticket.status === "READY_FOR_REVIEW";
         }
 
@@ -250,8 +263,8 @@
             return isManager() && ticket.status === "CLOSED";
         }
 
-        async function runAction(button, fn) {
-            button.disabled = true;
+        async function runAction(control, fn) {
+            control.disabled = true;
             try {
                 await fn();
             } catch (e) {
@@ -259,7 +272,7 @@
                     showError(alertEl, e instanceof ApiError ? e.message : "Не удалось выполнить действие");
                 }
             } finally {
-                button.disabled = false;
+                control.disabled = false;
                 await reload();
             }
         }
@@ -306,8 +319,47 @@
             }
 
             if (canClose()) {
-                actionsEl.append(actionButton("Закрыть тикет", true, async () => {
+                if (canPickRelease()) {
+                    const releaseWrap = el("span", "release-picker");
+                    const releaseSelect = el("select", "role-select");
+                    releaseSelect.setAttribute("aria-label", "Релиз");
+                    const none = el("option", null, "Релиз: не выбран");
+                    none.value = "";
+                    releaseSelect.append(none);
+                    if (ticket.release) {
+                        const current = el("option", null, `Релиз: ${ticket.release.version}`);
+                        current.value = ticket.release.version;
+                        releaseSelect.append(current);
+                    }
+                    for (const r of releases) {
+                        if (ticket.release?.id === r.id) continue;
+                        const opt = el("option", null, `Релиз: ${r.version}`);
+                        opt.value = r.version;
+                        releaseSelect.append(opt);
+                    }
+                    releaseSelect.value = ticket.release?.version ?? "";
+                    releaseSelect.addEventListener("change", () => runAction(releaseSelect, async () => {
+                        if (!releaseSelect.value) return;
+                        await api(`/tickets/${ticket.id}/release`, {
+                            method: "PUT",
+                            body: { version: releaseSelect.value },
+                        });
+                    }));
+                    releaseWrap.append(releaseSelect);
+                    actionsEl.append(releaseWrap);
+                }
+
+                const closeBtn = el("button", "btn btn-success", "Подтвердить исправление и закрыть");
+                closeBtn.type = "button";
+                closeBtn.addEventListener("click", () => runAction(closeBtn, async () => {
                     await api(`/tickets/${ticket.id}/close`, { method: "POST" });
+                }));
+                actionsEl.append(closeBtn);
+            }
+
+            if (canStartReview()) {
+                actionsEl.append(actionButton("Проверить", false, async () => {
+                    await api(`/tickets/${ticket.id}/start-review`, { method: "POST" });
                 }));
             }
 
@@ -351,9 +403,21 @@
             document.getElementById("propStatus").textContent = STATUS_LABELS[ticket.status] ?? ticket.status;
             document.getElementById("propPriority").textContent = PRIO_CODES[ticket.priority] ?? ticket.priority;
             document.getElementById("propAssignee").textContent = ticket.assignee?.fullName ?? "Не назначен";
+            document.getElementById("propReviewer").textContent = ticket.reviewer?.fullName ?? "—";
             document.getElementById("propReporter").textContent = ticket.reporter.fullName;
             document.getElementById("propDeadline").textContent = ticket.deadline ? formatDate(ticket.deadline) : "—";
             document.getElementById("propRelease").textContent = ticket.release?.version ?? "—";
+            const propMr = document.getElementById("propMr");
+            propMr.replaceChildren();
+            if (ticket.mergeRequestUrl) {
+                const link = el("a", null, mrRef(ticket.mergeRequestUrl));
+                link.href = ticket.mergeRequestUrl;
+                link.target = "_blank";
+                link.rel = "noopener";
+                propMr.append(link);
+            } else {
+                propMr.textContent = "—";
+            }
         }
 
         function renderAttachments() {
@@ -590,6 +654,11 @@
                     ticketsForSidebar = await loadTickets(project.id);
                 } catch {
                     ticketsForSidebar = [];
+                }
+                try {
+                    releases = (await api("/releases")).releases ?? [];
+                } catch {
+                    releases = [];
                 }
                 await reload();
             }

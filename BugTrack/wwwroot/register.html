@@ -20,8 +20,14 @@
             <form class="card narrow">
                 <div class="alert" role="alert" hidden></div>
 
-                <label for="fullName">Имя и фамилия</label>
-                <input id="fullName" name="fullName" required maxlength="100" autocomplete="name" autofocus>
+                <label for="firstName">Имя</label>
+                <input id="firstName" name="firstName" required maxlength="100" autocomplete="given-name" autofocus>
+
+                <label for="lastName">Фамилия</label>
+                <input id="lastName" name="lastName" required maxlength="100" autocomplete="family-name">
+
+                <label for="patronymic">Отчество <span class="muted">(необязательно)</span></label>
+                <input id="patronymic" name="patronymic" maxlength="100">
 
                 <label for="email">Email</label>
                 <input id="email" name="email" type="email" required maxlength="254"
@@ -44,8 +50,8 @@
 
         redirectIfSignedIn();
 
-        bindForm(document.querySelector("form"), async ({ fullName, email, password }) => {
-            await api("/auth/register", { method: "POST", body: { fullName, email, password } });
+        bindForm(document.querySelector("form"), async ({ firstName, lastName, patronymic, email, password }) => {
+            await api("/auth/register", { method: "POST", body: { firstName, lastName, patronymic, email, password } });
             location.replace("/projects.html");
         });
     </script>

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Репозиторий проекта · BugTrack</title>
+    <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-left">
+            <a class="icon-btn" href="/projects.html" aria-label="К проектам">&#8592;</a>
+            <a class="brand" href="/projects.html">BugTrack</a>
+            <span class="proj-pill" hidden></span>
+            <nav class="proj-nav">
+                <a data-project-tab="/project.html" class="active">Обзор</a>
+                <a data-project-tab="/queue.html">Очередь</a>
+                <a data-project-tab="/participants.html">Участники</a>
+                <a data-project-tab="/archive.html">Архив</a>
+            </nav>
+        </div>
+        <div class="topbar-right">
+            <a class="muted notif-link" href="/notifications.html">Уведомления</a>
+            <span class="role-chip badge" hidden></span>
+            <button type="button" class="avatar" aria-label="Профиль"
+                    onclick="location.assign('/profile.html')"></button>
+        </div>
+    </header>
+
+    <div class="layout">
+        <aside class="sidebar" id="sidebar"></aside>
+        <main class="content">
+            <h1 id="pageTitle">Репозиторий проекта</h1>
+            <p class="muted repo-hint">Менеджер может добавить или изменить источник кода проекта.</p>
+
+            <div class="alert" role="alert" hidden id="alert"></div>
+
+            <form class="card repo-card" id="repoForm">
+                <label for="repoName">Название репозитория</label>
+                <input id="repoName" name="name" maxlength="150" placeholder="PAY">
+
+                <label for="repoUrl">URL репозитория *</label>
+                <input id="repoUrl" name="url" required maxlength="2048"
+                       placeholder="git@git.company.ru:payments/pay.git">
+
+                <p class="muted repo-connected" id="connectedLine" hidden></p>
+
+                <div class="actions">
+                    <button type="button" class="btn" id="cancelBtn">Отмена</button>
+                    <button type="submit" class="btn btn-primary" id="saveBtn">Сохранить репозиторий</button>
+                </div>
+            </form>
+        </main>
+    </div>
+
+    <script type="module" src="/repository-settings.js"></script>
+</body>
+</html>

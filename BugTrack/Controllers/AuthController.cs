@@ -17,7 +17,8 @@ public sealed class AuthController : ApiControllerBase
     [HttpPost("register"), AllowAnonymous]
     public async Task<ActionResult<UserResponse>> Register(RegisterRequest request, CancellationToken ct)
     {
-        var result = await _auth.RegisterAsync(request.FullName, request.Email, request.Password, ct);
+        var result = await _auth.RegisterAsync(
+            request.FirstName, request.LastName, request.Patronymic, request.Email, request.Password, ct);
         await SessionCookie.SignInAsync(HttpContext, result);
         return StatusCode(StatusCodes.Status201Created, new UserResponse(result.User));
     }

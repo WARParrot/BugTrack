@@ -8,34 +8,74 @@
 </head>
 <body>
     <header class="topbar">
-        <a class="brand" href="/">BugTrack</a>
-        <button type="button" id="profileBtn" class="avatar" aria-label="Профиль"></button>
+        <div class="topbar-left">
+            <a class="icon-btn" href="/projects.html" aria-label="К проектам">&#8592;</a>
+            <a class="brand" href="/projects.html">BugTrack</a>
+            <nav class="proj-nav">
+                <a href="/projects.html">Проекты</a>
+            </nav>
+        </div>
+        <div class="topbar-right">
+            <a class="muted notif-link" href="/notifications.html">Уведомления</a>
+            <span class="role-chip badge" id="roleChip" hidden></span>
+            <button type="button" class="avatar" aria-label="Профиль"
+                    onclick="location.assign('/profile.html')"></button>
+        </div>
     </header>
 
     <div class="layout">
         <aside class="sidebar">
-            <h2>Разделы</h2>
+            <h2>Проекты</h2>
             <a class="side-link" href="/projects.html">Все проекты</a>
+            <a class="side-link active" href="/new-project.html">Новый проект</a>
         </aside>
         <main class="content">
-            <div class="page-head">
-                <h1>Новый проект</h1>
+            <div class="page-head form-head">
+                <div>
+                    <h1>Создать проект</h1>
+                    <p class="muted">Проект появится в списке доступных пространств</p>
+                </div>
+                <div class="form-head-actions">
+                    <a class="btn" href="/projects.html">Отмена</a>
+                    <button type="submit" form="projectForm" class="btn btn-primary" id="saveBtn">Сохранить проект</button>
+                </div>
             </div>
-            <div class="card">
-                <p class="muted">Страница в разработке.</p>
-            </div>
+
+            <form id="projectForm" class="card form-card">
+                <div class="alert" role="alert" hidden></div>
+
+                <h2>Основная информация</h2>
+
+                <label for="name">Название проекта *</label>
+                <input id="name" name="name" required maxlength="150"
+                       placeholder="Платёжная система">
+
+                <label for="description">Описание проекта *</label>
+                <textarea id="description" name="description" required maxlength="10000" rows="4"
+                          placeholder="Команда принимает и проверяет платёжные webhook-события."></textarea>
+
+                <label for="repoUrl">Репозиторий (необязательно)</label>
+                <input id="repoUrl" name="repoUrl" maxlength="2048"
+                       placeholder="git@git.company.ru:team/project.git">
+
+                <fieldset class="role-group" data-role="PROJECT_MANAGER">
+                    <legend>Менеджеры</legend>
+                    <div class="role-picks"></div>
+                </fieldset>
+
+                <fieldset class="role-group" data-role="DEVELOPER">
+                    <legend>Разработчики</legend>
+                    <div class="role-picks"></div>
+                </fieldset>
+
+                <fieldset class="role-group" data-role="TESTER">
+                    <legend>Тестировщики</legend>
+                    <div class="role-picks"></div>
+                </fieldset>
+            </form>
         </main>
     </div>
 
-    <script type="module">
-        import { requireUser } from "/app.js";
-
-        const me = await requireUser();
-        if (me) {
-            const initials = me.fullName.trim().split(/\s+/).filter(Boolean)
-                .slice(0, 2).map((p) => p[0]).join("").toUpperCase();
-            document.getElementById("profileBtn").textContent = initials;
-        }
-    </script>
+    <script type="module" src="/new-project.js"></script>
 </body>
 </html>

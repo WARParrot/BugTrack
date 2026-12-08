@@ -19,7 +19,16 @@ public sealed class ProjectsController : ApiControllerBase
     [HttpPost]
     public async Task<ActionResult<ProjectResponse>> Create(CreateProjectRequest request, CancellationToken ct)
     {
-        var project = await _projects.CreateProjectAsync(CurrentUserId, request.Name, request.Description, ct);
+        var hasTeam = (request.Members?.Count ?? 0) > 0 || request.Repository is not null;
+        var project = hasTeam
+            ? await _projects.CreateProjectWithTeamAsync(
+                CurrentUserId,
+                request.Name,
+                request.Description,
+                request.Members!.Select(m => (m.Email, m.Role!.Value)).ToList(),
+                request.Repository is null ? null : (request.Repository.Name, request.Repository.Url),
+                ct)
+            : await _projects.CreateProjectAsync(CurrentUserId, request.Name, request.Description, ct);
         return StatusCode(StatusCodes.Status201Created, new ProjectResponse(project));
     }
 
@@ -31,6 +40,13 @@ public sealed class ProjectsController : ApiControllerBase
     public async Task<ActionResult<ProjectResponse>> AddMember(Guid id, AddMemberRequest request, CancellationToken ct)
     {
         var project = await _projects.AddMemberAsync(id, CurrentUserId, request.Email, request.Role!.Value, ct);
+        return StatusCode(StatusCodes.Status201Created, new ProjectResponse(project));
+    }
+
+    [HttpPost("{id}/members/by-id")]
+    public async Task<ActionResult<ProjectResponse>> AddMemberById(Guid id, AddMemberByIdRequest request, CancellationToken ct)
+    {
+        var project = await _projects.AddMemberByIdAsync(id, CurrentUserId, request.UserId!.Value, request.Role!.Value, ct);
         return StatusCode(StatusCodes.Status201Created, new ProjectResponse(project));
     }
 

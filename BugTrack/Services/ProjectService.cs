@@ -11,12 +11,16 @@ public sealed class ProjectService : IProjectService
     private readonly IProjectRepository _projects;
     private readonly IUserRepository _users;
     private readonly ITicketRepository _tickets;
+    private readonly INotificationService _notifications;
 
-    public ProjectService(IProjectRepository projects, IUserRepository users, ITicketRepository tickets)
+    public ProjectService(
+        IProjectRepository projects, IUserRepository users, ITicketRepository tickets,
+        INotificationService notifications)
     {
         _projects = projects;
         _users = users;
         _tickets = tickets;
+        _notifications = notifications;
     }
 
     public async Task<ProjectDto> CreateProjectAsync(
@@ -26,6 +30,43 @@ public sealed class ProjectService : IProjectService
         Guard.Ensure(admin.IsAdmin, "Создавать проекты может администратор", DomainErrorKind.Forbidden);
         var project = new Project(name, description, admin);
         await _projects.SaveAsync(project, ct);
+        return project.ToDto();
+    }
+
+    public async Task<ProjectDto> CreateProjectWithTeamAsync(
+        Guid adminId,
+        string name,
+        string description,
+        IReadOnlyList<(string Email, Role Role)> members,
+        (string Name, string Url)? repository,
+        CancellationToken ct = default)
+    {
+        var admin = await RequireUserAsync(adminId, ct);
+        Guard.Ensure(admin.IsAdmin, "Создавать проекты может администратор", DomainErrorKind.Forbidden);
+
+        var project = new Project(name, description, admin);
+
+        foreach (var (email, role) in members)
+        {
+            var user = Guard.Found(
+                await _users.FindByEmailAsync(new Email(email), ct), "Пользователь не найден");
+            project.AddMember(user, role);
+        }
+
+        if (repository is { } repo)
+            project.LinkRepository(new SourceRepository(repo.Name, repo.Url));
+
+        await _projects.SaveAsync(project, ct);
+
+        await _notifications.NotifyProjectMembersAsync(
+            project.Id,
+            user => user.Id == admin.Id
+                ? $"Вы создали проект «{project.Name}»"
+                : $"Вас добавили в проект «{project.Name}»",
+            admin,
+            null,
+            ct);
+
         return project.ToDto();
     }
 
@@ -44,10 +85,37 @@ public sealed class ProjectService : IProjectService
         var project = await RequireManagerAsync(projectId, actorId, ct);
         var user = Guard.Found(
             await _users.FindByEmailAsync(new Email(memberEmail), ct), "Пользователь не найден");
-        project.AddMember(user, role);
+        return await AddMemberToProjectAsync(project, user, role, ct);
+    }
+
+    public async Task<ProjectDto> AddMemberByIdAsync(
+        Guid projectId, Guid actorId, Guid memberUserId, Role role, CancellationToken ct = default)
+    {
+        var project = await RequireManagerAsync(projectId, actorId, ct);
+        var user = Guard.Found(await _users.FindByIdAsync(memberUserId, ct), "Пользователь не найден");
+        return await AddMemberToProjectAsync(project, user, role, ct);
+    }
+
+    private async Task<ProjectDto> AddMemberToProjectAsync(Project project, User member, Role role, CancellationToken ct)
+    {
+        project.AddMember(member, role);
         await _projects.SaveAsync(project, ct);
+        await _notifications.NotifyAsync(
+            member.Id, $"Вас добавили в проект «{project.Name}»", null, null, ct);
+        await _notifications.NotifyProjectMembersAsync(
+            project.Id, m => m.Id == member.Id
+                ? $"Вы назначены {RoleTitle(role)} в проекте «{project.Name}»"
+                : $"В проект «{project.Name}» добавлен участник {member.FullName}", null, null, ct);
         return project.ToDto();
     }
+
+    private static string RoleTitle(Role role) => role switch
+    {
+        Role.PROJECT_MANAGER => "менеджером",
+        Role.DEVELOPER => "разработчиком",
+        Role.TESTER => "тестировщиком",
+        _ => "участником",
+    };
 
     public async Task<ProjectDto> ChangeMemberRoleAsync(
         Guid projectId, Guid actorId, Guid memberUserId, Role role, CancellationToken ct = default)

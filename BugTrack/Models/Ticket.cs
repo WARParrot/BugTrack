@@ -29,9 +29,11 @@ public class Ticket : Entity
         UpdatedAt = CreatedAt;
     }
 
+    public int Number { get; private set; }
     public Project Project { get; private set; } = null!;
     public User Reporter { get; private set; } = null!;
     public User? Assignee { get; private set; }
+    public User? Reviewer { get; private set; }
     public string Title { get; private set; } = null!;
     public string Description { get; private set; } = null!;
     public string StepsToReproduce { get; private set; } = "";
@@ -112,6 +114,17 @@ public class Ticket : Entity
         Touch();
     }
 
+    public void StartReview(User tester)
+    {
+        RequireRole(tester, Role.TESTER);
+        Guard.Ensure(
+            Status == TicketStatus.READY_FOR_REVIEW,
+            "Проверка доступна для тикетов на проверке",
+            DomainErrorKind.Conflict);
+        Reviewer = tester;
+        Touch();
+    }
+
     public void Close(User tester)
     {
         RequireRole(tester, Role.TESTER);
@@ -132,6 +145,7 @@ public class Ticket : Entity
             "Возврат доступен на проверке",
             DomainErrorKind.Conflict);
         Status = TicketStatus.REOPENED;
+        Reviewer = null;
         Touch();
     }
 
@@ -231,6 +245,13 @@ public class Ticket : Entity
     {
         UpdatedAt = DateTime.UtcNow;
         Revision++;
+    }
+
+    public void AssignNumber(int number)
+    {
+        Guard.Ensure(Number == 0, "Номер тикета уже назначен", DomainErrorKind.Conflict);
+        Guard.Ensure(number > 0, "Некорректный номер тикета");
+        Number = number;
     }
 
     private void RequireNotArchived() =>

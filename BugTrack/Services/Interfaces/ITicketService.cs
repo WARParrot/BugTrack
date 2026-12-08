@@ -25,6 +25,8 @@ public interface ITicketService
 
     Task<TicketDto> VerifyAndCloseAsync(Guid ticketId, Guid testerId, CancellationToken ct = default);
 
+    Task<TicketDto> StartReviewAsync(Guid ticketId, Guid testerId, CancellationToken ct = default);
+
     Task<TicketDto> RequestReworkAsync(Guid ticketId, Guid testerId, string reason, CancellationToken ct = default);
 
     Task<TicketDto> ArchiveAsync(Guid ticketId, Guid managerId, CancellationToken ct = default);

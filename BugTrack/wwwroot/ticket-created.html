@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Тикет создан · BugTrack</title>
+    <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-left">
+            <a class="icon-btn" id="backLink" href="/projects.html" aria-label="Назад">&#8592;</a>
+            <a class="brand" href="/projects.html">BugTrack</a>
+            <span class="proj-pill" hidden></span>
+            <nav class="proj-nav">
+                <a data-project-tab="/project.html">Обзор</a>
+                <a data-project-tab="/queue.html" class="active">Очередь</a>
+                <a data-project-tab="/participants.html">Участники</a>
+                <a data-project-tab="/archive.html">Архив</a>
+            </nav>
+        </div>
+        <div class="topbar-right">
+            <a class="muted notif-link" href="/notifications.html">Уведомления</a>
+            <span class="role-chip badge" hidden></span>
+            <button type="button" class="avatar" aria-label="Профиль"
+                    onclick="location.assign('/profile.html')"></button>
+        </div>
+    </header>
+
+    <div class="layout">
+        <aside class="sidebar" id="sidebar"></aside>
+        <main class="content">
+            <div class="page-head">
+                <h1>Тикет создан</h1>
+            </div>
+
+            <div class="alert" role="alert" hidden id="alert"></div>
+
+            <section class="card created-card">
+                <h2><span class="created-tcode" id="ticketCode"></span> · <span id="ticketTitle"></span></h2>
+                <p><span class="badge status-chip s-OPEN" id="statusChip">OPEN</span></p>
+                <p class="muted" id="metaLine"></p>
+                <p class="created-status-line">Событие CREATED сохранено. Участники проекта уведомлены.</p>
+            </section>
+
+            <p class="created-actions">
+                <a class="btn btn-primary" id="queueBtn" href="/queue.html">К очереди тикетов</a>
+            </p>
+        </main>
+    </div>
+
+    <script type="module" src="/ticket-created.js"></script>
+</body>
+</html>

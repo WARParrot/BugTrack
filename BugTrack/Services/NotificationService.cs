@@ -19,17 +19,27 @@ public sealed class NotificationService : INotificationService
         _projects = projects;
     }
 
-    public async Task NotifyAsync(Guid recipientId, string message, CancellationToken ct = default)
+    public async Task NotifyAsync(
+        Guid recipientId,
+        string message,
+        User? actor = null,
+        Ticket? ticket = null,
+        CancellationToken ct = default)
     {
         var recipient = Guard.Found(await _users.FindByIdAsync(recipientId, ct), "Получатель не найден");
-        await _notifications.SaveAsync(new Notification(recipient, message), ct);
+        await _notifications.SaveAsync(new Notification(recipient, message, actor, ticket), ct);
     }
 
-    public async Task NotifyProjectMembersAsync(Guid projectId, string message, CancellationToken ct = default)
+    public async Task NotifyProjectMembersAsync(
+        Guid projectId,
+        Func<User, string> message,
+        User? actor = null,
+        Ticket? ticket = null,
+        CancellationToken ct = default)
     {
         var project = Guard.Found(await _projects.FindByIdAsync(projectId, ct), "Проект не найден");
         foreach (var member in project.Members)
-            await _notifications.SaveAsync(new Notification(member.User, message), ct);
+            await _notifications.SaveAsync(new Notification(member.User, message(member.User), actor, ticket), ct);
     }
 
     public async Task<IReadOnlyList<NotificationDto>> ListAsync(

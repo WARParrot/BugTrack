@@ -10,9 +10,6 @@ public sealed class DatabaseInitializer : IDatabaseInitializer
 
     public async Task InitializeAsync(CancellationToken ct = default)
     {
-        if (_db.Database.GetMigrations().Any())
-            await _db.Database.MigrateAsync(ct);
-        else
-            await _db.Database.EnsureCreatedAsync(ct);
+        await _db.Database.MigrateAsync(ct);
     }
 }

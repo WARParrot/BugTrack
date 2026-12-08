@@ -43,12 +43,14 @@ public sealed class TicketService : ITicketService
         var reporter = await RequireUserAsync(reporterId, ct);
         var project = await RequireProjectAccessAsync(projectId, reporter, ct);
         var ticket = new Ticket(project, reporter, title, description, priority, stepsToReproduce ?? "");
+        ticket.AssignNumber(await _tickets.NextNumberAsync(project.Id, ct));
 
         await _transactions.RunAsync(async () =>
         {
             await _tickets.SaveAsync(ticket, ct);
             await _events.SaveAsync(new TicketEvent(ticket, reporter, TicketEventType.CREATED, null), ct);
-            await _notifications.NotifyProjectMembersAsync(project.Id, $"Создан тикет: {ticket.Title}", ct);
+            await _notifications.NotifyProjectMembersAsync(
+                project.Id, _ => $"Создан тикет {Code(ticket)} «{ticket.Title}»", reporter, ticket, ct);
         }, ct);
 
         return ticket.ToDto();
@@ -78,7 +80,7 @@ public sealed class TicketService : ITicketService
         var (ticket, manager) = await LoadAsync(ticketId, managerId, ct);
         var developer = Guard.Found(await _users.FindByIdAsync(developerId, ct), "Разработчик не найден");
         ticket.Assign(manager, developer);
-        return await PersistTransitionAsync(ticket, manager, TicketEventType.ASSIGNED, developer.FullName, ct);
+        return await PersistTransitionAsync(ticket, manager, TicketEventType.ASSIGNED, developer.FullName, ct, developer.Id);
     }
 
     public async Task<TicketDto> TakeOnAsync(Guid ticketId, Guid developerId, CancellationToken ct = default)
@@ -107,6 +109,13 @@ public sealed class TicketService : ITicketService
         var (ticket, tester) = await LoadAsync(ticketId, testerId, ct);
         ticket.Close(tester);
         return await PersistTransitionAsync(ticket, tester, TicketEventType.CLOSED, null, ct);
+    }
+
+    public async Task<TicketDto> StartReviewAsync(Guid ticketId, Guid testerId, CancellationToken ct = default)
+    {
+        var (ticket, tester) = await LoadAsync(ticketId, testerId, ct);
+        ticket.StartReview(tester);
+        return await PersistTransitionAsync(ticket, tester, TicketEventType.REVIEW_STARTED, null, ct);
     }
 
     public async Task<TicketDto> RequestReworkAsync(Guid ticketId, Guid testerId, string reason, CancellationToken ct = default)
@@ -141,7 +150,7 @@ public sealed class TicketService : ITicketService
 
     public async Task<TicketDto> SetReleaseAsync(Guid ticketId, Guid actorId, string releaseVersion, CancellationToken ct = default)
     {
-        var (ticket, _) = await LoadManagedAsync(ticketId, actorId, ct);
+        var (ticket, actor) = await LoadReleaseEditorAsync(ticketId, actorId, ct);
         var release = Guard.Found(await _releases.FindByVersionAsync(releaseVersion.Trim(), ct), "Релиз не найден");
         ticket.SetRelease(release);
         await _tickets.SaveAsync(ticket, ct);
@@ -156,6 +165,8 @@ public sealed class TicketService : ITicketService
             ? ticket.AddReply(parentId, actor, text)
             : ticket.AddComment(actor, text);
         await _tickets.SaveAsync(ticket, ct);
+        await _notifications.NotifyProjectMembersAsync(
+            ticket.Project.Id, _ => $"Новый комментарий к тикету {Code(ticket)}", actor, ticket, ct);
         return comment.ToDto();
     }
 
@@ -184,16 +195,40 @@ public sealed class TicketService : ITicketService
     }
 
     private async Task<TicketDto> PersistTransitionAsync(
-        Ticket ticket, User actor, TicketEventType type, string? note, CancellationToken ct)
+        Ticket ticket,
+        User actor,
+        TicketEventType type,
+        string? note,
+        CancellationToken ct = default,
+        Guid? targetUserId = null)
     {
+        var code = Code(ticket);
+        string Message(User recipient) => type switch
+        {
+            TicketEventType.ASSIGNED => recipient.Id == targetUserId
+                ? $"Вас назначили исполнителем тикета {code}"
+                : $"Назначен исполнитель тикета {code}",
+            TicketEventType.TAKEN => $"Тикет {code} взят в работу",
+            TicketEventType.DECLINED => $"Тикет {code} отклонён исполнителем",
+            TicketEventType.FIX_SUBMITTED => $"Тикет {code} отправлен на проверку",
+            TicketEventType.REVIEW_STARTED => $"Начата проверка тикета {code}",
+            TicketEventType.REOPENED => $"Тикет {code} возвращён на доработку",
+            TicketEventType.CLOSED => $"Тикет {code} закрыт",
+            TicketEventType.ARCHIVED => $"Тикет {code} перемещён в архив",
+            _ => $"Обновление тикета {code}",
+        };
+
         await _transactions.RunAsync(async () =>
         {
             await _tickets.SaveAsync(ticket, ct);
             await _events.SaveAsync(new TicketEvent(ticket, actor, type, note), ct);
-            await _notifications.NotifyProjectMembersAsync(ticket.Project.Id, $"{ticket.Title}: {type}", ct);
+            await _notifications.NotifyProjectMembersAsync(ticket.Project.Id, Message, actor, ticket, ct);
         }, ct);
         return ticket.ToDto();
     }
+
+    private static string Code(Ticket ticket) =>
+        ticket.Id.ToString().Split('-')[0].ToUpperInvariant();
 
     private async Task<User> RequireUserAsync(Guid userId, CancellationToken ct) =>
         Guard.Found(await _users.FindByIdAsync(userId, ct), "Требуется вход", DomainErrorKind.Unauthenticated);
@@ -225,6 +260,20 @@ public sealed class TicketService : ITicketService
         Guard.Ensure(
             ticket.Project.Members.Any(m => m.User.Id == actor.Id && m.HasRole(Role.PROJECT_MANAGER)),
             "Требуется менеджер",
+            DomainErrorKind.Forbidden);
+        Guard.Ensure(ticket.Status != TicketStatus.ARCHIVED, "Архивный тикет неизменяем", DomainErrorKind.Conflict);
+        return (ticket, actor);
+    }
+
+    private async Task<(Ticket Ticket, User Actor)> LoadReleaseEditorAsync(Guid ticketId, Guid actorId, CancellationToken ct)
+    {
+        var (ticket, actor) = await LoadAsync(ticketId, actorId, ct);
+        var isManager = ticket.Project.Members.Any(m => m.User.Id == actor.Id && m.HasRole(Role.PROJECT_MANAGER));
+        var isTesterOnReview = ticket.Project.Members.Any(m => m.User.Id == actor.Id && m.HasRole(Role.TESTER))
+            && ticket.Status == TicketStatus.READY_FOR_REVIEW;
+        Guard.Ensure(
+            isManager || isTesterOnReview,
+            "Выбрать релиз может менеджер или проверяющий тестировщик",
             DomainErrorKind.Forbidden);
         Guard.Ensure(ticket.Status != TicketStatus.ARCHIVED, "Архивный тикет неизменяем", DomainErrorKind.Conflict);
         return (ticket, actor);

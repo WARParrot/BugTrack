@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Подтвердить изменение роли · BugTrack</title>
+    <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-left">
+            <a class="icon-btn" href="/projects.html" aria-label="К проектам">&#8592;</a>
+            <a class="brand" href="/projects.html">BugTrack</a>
+            <span class="proj-pill" hidden></span>
+            <nav class="proj-nav">
+                <a data-project-tab="/project.html">Обзор</a>
+                <a data-project-tab="/queue.html">Очередь</a>
+                <a data-project-tab="/participants.html" class="active">Участники</a>
+                <a data-project-tab="/archive.html">Архив</a>
+            </nav>
+        </div>
+        <div class="topbar-right">
+            <a class="muted notif-link" href="/notifications.html">Уведомления</a>
+            <span class="role-chip badge" hidden></span>
+            <button type="button" class="avatar" aria-label="Профиль"
+                    onclick="location.assign('/profile.html')"></button>
+        </div>
+    </header>
+
+    <div class="layout">
+        <aside class="sidebar" id="sidebar"></aside>
+        <main class="content">
+            <h1>Подтвердить изменение роли</h1>
+
+            <div class="alert" role="alert" hidden id="alert"></div>
+
+            <section class="card confirm-card">
+                <h2 id="memberLine">…</h2>
+                <p class="muted confirm-line" id="rolesLine">…</p>
+                <div class="confirm-actions">
+                    <button type="button" class="btn" id="cancelBtn">Отмена</button>
+                    <button type="button" class="btn btn-primary" id="confirmBtn">Подтвердить роль</button>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script type="module" src="/role-change-confirm.js"></script>
+</body>
+</html>

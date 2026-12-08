@@ -21,6 +21,7 @@ public sealed class TicketConfiguration : EntityConfiguration<Ticket>
         b.HasOne(t => t.Project).WithMany().HasForeignKey("ProjectId").IsRequired().OnDelete(DeleteBehavior.Restrict);
         b.HasOne(t => t.Reporter).WithMany().HasForeignKey("ReporterId").IsRequired().OnDelete(DeleteBehavior.Restrict);
         b.HasOne(t => t.Assignee).WithMany().HasForeignKey("AssigneeId").IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(t => t.Reviewer).WithMany().HasForeignKey("ReviewerId").IsRequired(false).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(t => t.Release).WithMany().HasForeignKey("ReleaseId").IsRequired(false).OnDelete(DeleteBehavior.Restrict);
 
         b.OwnsOne(t => t.Deadline, d => d.Property(x => x.DueAt).HasColumnName("DeadlineAt"));

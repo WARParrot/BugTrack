@@ -11,5 +11,7 @@ public sealed class NotificationConfiguration : EntityConfiguration<Notification
         b.ToTable("Notifications");
         b.Property(n => n.Message).IsRequired().HasMaxLength(1000);
         b.HasOne(n => n.Recipient).WithMany().HasForeignKey("RecipientId").IsRequired().OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(n => n.Actor).WithMany().HasForeignKey("ActorId").IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(n => n.Ticket).WithMany().HasForeignKey("TicketId").IsRequired(false).OnDelete(DeleteBehavior.Restrict);
     }
 }

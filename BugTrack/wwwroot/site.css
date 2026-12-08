@@ -24,6 +24,7 @@ input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .btn { display: inline-block; padding: 8px 14px; font: inherit; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); text-decoration: none; cursor: pointer; }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn-success { background: #15803d; border-color: #15803d; color: #fff; }
 .btn:disabled { opacity: 0.6; cursor: default; }
 select { padding: 6px 10px; font: inherit; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); cursor: pointer; }
 select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
@@ -110,7 +111,8 @@ select:disabled { opacity: 0.6; cursor: default; }
 .prio-chip.p-MEDIUM { background: #eff6ff; border-color: #c7dbfa; color: var(--accent); }
 .prio-chip.p-LOW { background: #eef0f4; color: var(--muted); }
 
-.ticket-actions { display: flex; gap: 8px; margin: 16px 0 8px; }
+.ticket-actions { display: flex; gap: 8px; margin: 16px 0 8px; flex-wrap: wrap; align-items: center; }
+.release-picker { display: inline-flex; }
 
 .mr-form { margin: 8px 0 16px; }
 .mr-form .add-field { margin-bottom: 12px; }
@@ -187,6 +189,106 @@ th { color: var(--muted); font-weight: 500; }
   .layout { flex-direction: column; }
   .sidebar { width: auto; border-right: 0; border-bottom: 1px solid var(--border); }
 }
+
+/* Уведомления (notifications.html) */
+.notif-link:hover { text-decoration: underline; }
+.notif-count { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; vertical-align: 1px; }
+.notif-day { margin: 0 0 8px; color: var(--muted); }
+.notif-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); margin-bottom: 8px; }
+.notif-row.unread { background: #eef4fd; }
+.notif-dot { flex: 0 0 8px; width: 8px; height: 8px; margin-top: 8px; border-radius: 50%; background: var(--accent); }
+.notif-avatar { flex: 0 0 38px; width: 38px; height: 38px; border-radius: 50%; background: #15803d; color: #fff; font-weight: 600; font-size: 13px; line-height: 38px; text-align: center; }
+.notif-main { flex: 1 1 auto; min-width: 0; }
+.notif-text { margin: 0; overflow-wrap: anywhere; }
+.notif-time { margin: 0; font-size: 12px; color: var(--muted); }
+.notif-side { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; }
+.read-heading { margin: 0 0 12px; font-size: 16px; }
+.event-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); margin-bottom: 8px; }
+.event-text { margin: 0; }
+.event-time { color: var(--muted); }
+
+/* Форма «Создать проект» (new-project.html) */
+.form-head { align-items: flex-start; }
+.form-head h1 { margin: 0; font-size: 24px; }
+.form-head .muted { margin: 4px 0 0; }
+.form-head-actions { display: flex; gap: 8px; }
+.form-card { max-width: 860px; }
+.form-card h2 { margin: 0 0 8px; font-size: 18px; }
+.form-card textarea { width: 100%; padding: 8px 10px; font: inherit; border: 1px solid var(--border); border-radius: 6px; resize: vertical; }
+.form-card textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.form-card input::placeholder, .form-card textarea::placeholder { color: var(--muted); }
+.role-group { border: none; margin: 16px 0 0; padding: 0; }
+.role-group legend { padding: 0; margin: 0 0 6px; font-weight: 600; }
+.pick-row { margin: 0 0 8px; }
+.pick-row select { min-width: 280px; }
+
+/* Страница «Проект создан» (project-created.html) */
+.created-card { max-width: 640px; padding: 28px 32px; }
+.created-card h2 { margin: 0 0 12px; font-size: 22px; }
+.created-list { margin: 0; padding: 0; list-style: none; }
+.created-list li { margin: 6px 0; color: var(--text); }
+.created-notified { color: #15803d; }
+.created-actions { margin: 20px 0 0; }
+
+/* Форма «Новый тикет» (new-ticket.html) */
+.form-card input[readonly] { color: var(--muted); background: #f6f7f9; cursor: default; }
+.form-card input[readonly]:focus { outline: none; }
+.prio-row { display: flex; align-items: flex-end; gap: 16px; }
+.prio-field { flex: 0 0 auto; }
+.prio-field select { min-width: 180px; }
+.prio-hint { margin: 0 0 9px; }
+.dropzone { margin-top: 4px; padding: 28px 24px; border: 1px dashed var(--border); border-radius: 8px; background: #eef0f4; text-align: left; cursor: pointer; }
+.dropzone:hover, .dropzone.drag { border-color: var(--accent); background: #eef4fd; }
+.dropzone-title { margin: 0 0 2px; font-weight: 500; }
+.dropzone-sub { margin: 0; }
+.attach-hint { margin: 0 0 6px; }
+
+/* Страница «Тикет создан» (ticket-created.html) */
+.created-tcode { color: var(--accent); }
+.created-status-line { margin: 14px 0 0; color: #15803d; }
+
+/* Назначение участников (assign-member.html, assign-confirm.html) и рабочее пространство админа */
+.content h1 { margin: 0 0 6px; font-size: 24px; }
+.assign-hint { margin: 0 0 16px; }
+.assign-card { max-width: 980px; padding: 8px 0; }
+.assign-row { display: flex; align-items: center; gap: 14px; padding: 14px 20px; border-bottom: 1px solid var(--border); }
+.assign-row:last-child { border-bottom: none; }
+.assign-row.selected { background: #eef4fd; }
+.assign-row input[type="radio"] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+.assign-name { flex: 1 1 auto; margin: 0; font-weight: 500; cursor: pointer; }
+.confirm-card { max-width: 1200px; padding: 24px 28px; }
+.confirm-line { margin: 0 0 8px; font-size: 15px; }
+.confirm-actions { display: flex; gap: 10px; margin-top: 16px; }
+.admin-workspace { max-width: 1200px; margin-top: 24px; }
+.admin-workspace h2 { margin: 0 0 8px; font-size: 18px; }
+.admin-workspace h3 { margin: 16px 0 4px; font-size: 15px; }
+.admin-desc { margin: 0 0 4px; }
+.admin-count { margin: 0 0 8px; }
+.admin-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 10px; }
+.admin-actions .btn { min-width: 280px; text-align: center; }
+
+/* Настройки репозитория (repository-settings.html) */
+.repo-hint { margin: 0 0 16px; }
+.repo-card { max-width: 1200px; padding: 24px 28px; }
+.repo-card input { max-width: 640px; }
+.repo-connected { margin: 12px 0 0; }
+
+/* Экран успеха назначения (member-assigned.html) */
+.assigned-card { max-width: 1200px; padding: 24px 28px; }
+.assigned-card h2 { margin: 0 0 8px; font-size: 22px; }
+.assigned-card p { margin: 0 0 6px; }
+.assigned-note { color: #15803d; }
+.assigned-actions { margin: 20px 0 0; }
+
+/* Участники проекта: баннер успеха, модальное окно удаления, заголовок с кнопкой */
+.page-head-left { display: flex; align-items: center; gap: 16px; }
+.page-head-left h1 { margin: 0; }
+.banner-success { margin-bottom: 16px; padding: 10px 12px; border-radius: 6px; color: #15803d; background: #eaf6ee; border: 1px solid #bfe5cc; }
+.modal-overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(29, 37, 48, 0.45); z-index: 50; }
+.modal-card { width: min(560px, calc(100vw - 48px)); background: var(--surface); border-radius: 10px; padding: 24px 28px; box-shadow: 0 12px 40px rgba(29, 37, 48, 0.25); }
+.modal-card h2 { margin: 0 0 10px; font-size: 18px; }
+.modal-card p { margin: 0 0 8px; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
 
 @media (max-width: 1200px) {
   .auth .content { padding: 40px 24px; }

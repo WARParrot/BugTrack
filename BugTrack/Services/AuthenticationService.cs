@@ -17,7 +17,12 @@ public sealed class AuthenticationService : IAuthenticationService
     }
 
     public async Task<AuthenticationResult> RegisterAsync(
-        string fullName, string email, string password, CancellationToken ct = default)
+        string firstName,
+        string lastName,
+        string? patronymic,
+        string email,
+        string password,
+        CancellationToken ct = default)
     {
         var address = new Email(email);
         Guard.Ensure(
@@ -25,7 +30,7 @@ public sealed class AuthenticationService : IAuthenticationService
             "Email уже зарегистрирован",
             DomainErrorKind.Conflict);
 
-        var user = new User(fullName, address, _hasher.Hash(password));
+        var user = new User(firstName, lastName, patronymic, address, _hasher.Hash(password));
         await _users.SaveAsync(user, ct);
         return new AuthenticationResult(user.ToDto(), user.SessionVersion);
     }
@@ -47,6 +52,12 @@ public sealed class AuthenticationService : IAuthenticationService
         var user = Guard.Found(
             await _users.FindByIdAsync(userId, ct), "Требуется вход", DomainErrorKind.Unauthenticated);
         return user.ToDto();
+    }
+
+    public async Task<IReadOnlyList<UserDto>> ListUsersAsync(CancellationToken ct = default)
+    {
+        var users = await _users.FindAllAsync(ct);
+        return users.OrderBy(u => u.FullName).Select(u => u.ToDto()).ToList();
     }
 
     public async Task<bool> ValidateSessionAsync(Guid userId, int sessionVersion, CancellationToken ct = default)

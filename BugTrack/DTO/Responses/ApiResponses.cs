@@ -27,3 +27,5 @@ public sealed record ReleaseResponse(ReleaseDto Release);
 public sealed record ReleasesResponse(IReadOnlyList<ReleaseDto> Releases);
 
 public sealed record NotificationsResponse(IReadOnlyList<NotificationDto> Notifications);
+
+public sealed record UsersResponse(IReadOnlyList<UserDto> Users);

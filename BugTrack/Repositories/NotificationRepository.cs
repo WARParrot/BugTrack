@@ -9,7 +9,10 @@ public sealed class NotificationRepository : EfRepository<Notification>, INotifi
 {
     public NotificationRepository(BugTrackDbContext db) : base(db) { }
 
-    protected override IQueryable<Notification> Query => Db.Notifications.Include(nameof(Notification.Recipient));
+    protected override IQueryable<Notification> Query => Db.Notifications
+        .Include(nameof(Notification.Recipient))
+        .Include(nameof(Notification.Actor))
+        .Include($"{nameof(Notification.Ticket)}.{nameof(Ticket.Assignee)}");
 
     public async Task<IReadOnlyList<Notification>> FindByRecipientAsync(
         User user, bool unreadOnly, CancellationToken ct = default)

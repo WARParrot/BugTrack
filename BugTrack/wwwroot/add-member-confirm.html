@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Добавление участника · BugTrack</title>
+    <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-left">
+            <a class="icon-btn" href="/projects.html" aria-label="К проектам">&#8592;</a>
+            <a class="brand" href="/projects.html">BugTrack</a>
+            <span class="proj-pill" hidden></span>
+            <nav class="proj-nav">
+                <a data-project-tab="/project.html">Обзор</a>
+                <a data-project-tab="/queue.html">Очередь</a>
+                <a data-project-tab="/participants.html" class="active">Участники</a>
+                <a data-project-tab="/archive.html">Архив</a>
+            </nav>
+        </div>
+        <div class="topbar-right">
+            <a class="muted notif-link" href="/notifications.html">Уведомления</a>
+            <span class="role-chip badge" hidden></span>
+            <button type="button" class="avatar" aria-label="Профиль"
+                    onclick="location.assign('/profile.html')"></button>
+        </div>
+    </header>
+
+    <div class="layout">
+        <aside class="sidebar" id="sidebar"></aside>
+        <main class="content">
+            <h1 id="pageTitle">Добавление участника в проект</h1>
+
+            <div class="alert" role="alert" hidden id="alert"></div>
+
+            <section class="card confirm-card">
+                <h2>Участник и роль</h2>
+                <p class="confirm-line" id="memberLine">…</p>
+                <p class="muted" id="confirmText">…</p>
+                <div class="confirm-actions">
+                    <button type="button" class="btn" id="cancelBtn">Отмена</button>
+                    <button type="button" class="btn btn-primary" id="confirmBtn">Добавить участника</button>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script type="module" src="/add-member-confirm.js"></script>
+</body>
+</html>

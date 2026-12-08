@@ -7,6 +7,7 @@ public enum TicketEventType
     TAKEN,
     DECLINED,
     FIX_SUBMITTED,
+    REVIEW_STARTED,
     REOPENED,
     CLOSED,
     ARCHIVED,

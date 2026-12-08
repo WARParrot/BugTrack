@@ -14,6 +14,7 @@ public sealed class TicketRepository : EfRepository<Ticket>, ITicketRepository
         .Include($"{nameof(Ticket.Project)}.{nameof(Project.Members)}.{nameof(Membership.User)}")
         .Include(nameof(Ticket.Reporter))
         .Include(nameof(Ticket.Assignee))
+        .Include(nameof(Ticket.Reviewer))
         .Include(nameof(Ticket.Release))
         .Include($"{nameof(Ticket.Comments)}.{nameof(Comment.Author)}")
         .Include($"{nameof(Ticket.Attachments)}.{nameof(Attachment.UploadedBy)}");
@@ -35,4 +36,12 @@ public sealed class TicketRepository : EfRepository<Ticket>, ITicketRepository
 
     public async Task<IReadOnlyList<Ticket>> FindByStatusAsync(TicketStatus status, CancellationToken ct = default) =>
         await Query.Where(t => t.Status == status).OrderBy(t => t.CreatedAt).ToListAsync(ct);
+
+    public async Task<int> NextNumberAsync(Guid projectId, CancellationToken ct = default)
+    {
+        var max = await Db.Tickets
+            .Where(t => t.Project.Id == projectId)
+            .MaxAsync(t => (int?)t.Number, ct);
+        return (max ?? 0) + 1;
+    }
 }

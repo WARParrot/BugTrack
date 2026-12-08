@@ -8,9 +8,14 @@
 </head>
 <body>
     <header class="topbar">
-        <a class="brand" href="/">BugTrack</a>
-        <button type="button" id="profileBtn" class="avatar" aria-label="Профиль"
-                onclick="location.assign('/profile.html')"></button>
+        <div class="topbar-left">
+            <a class="brand" href="/">BugTrack</a>
+        </div>
+        <div class="topbar-right">
+            <a class="muted notif-link" href="/notifications.html">Уведомления<span class="notif-count" id="notifCount" hidden></span></a>
+            <button type="button" id="profileBtn" class="avatar" aria-label="Профиль"
+                    onclick="location.assign('/profile.html')"></button>
+        </div>
     </header>
 
     <div class="layout">
@@ -53,6 +58,7 @@
         const table = document.querySelector("table");
         const tbody = table.querySelector("tbody");
         const profileBtn = document.getElementById("profileBtn");
+        const notifCount = document.getElementById("notifCount");
 
         const ROLE_LABELS = {
             PROJECT_MANAGER: "Менеджер",
@@ -126,6 +132,16 @@
             if (!me) return;
 
             profileBtn.textContent = initials(me.fullName);
+
+            try {
+                const { notifications } = await api("/notifications?unreadOnly=true");
+                if (notifications.length > 0) {
+                    notifCount.textContent = notifications.length;
+                    notifCount.hidden = false;
+                }
+            } catch {
+                // счётчик уведомлений не критичен для страницы
+            }
 
             try {
                 const { projects } = await api("/projects");

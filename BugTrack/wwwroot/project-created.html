@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Проект создан · BugTrack</title>
+    <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-left">
+            <a class="icon-btn" href="/projects.html" aria-label="К проектам">&#8592;</a>
+            <a class="brand" href="/projects.html">BugTrack</a>
+            <nav class="proj-nav">
+                <a href="/projects.html">Проекты</a>
+                <a id="overviewLink" hidden>Обзор</a>
+                <a id="participantsLink" hidden>Участники</a>
+            </nav>
+        </div>
+        <div class="topbar-right">
+            <a class="muted notif-link" href="/notifications.html">Уведомления</a>
+            <span class="role-chip badge" id="roleChip" hidden></span>
+            <button type="button" class="avatar" aria-label="Профиль"
+                    onclick="location.assign('/profile.html')"></button>
+        </div>
+    </header>
+
+    <main class="content">
+        <div class="page-head">
+            <h1>Проект создан</h1>
+        </div>
+
+        <div class="alert" role="alert" hidden id="alert"></div>
+
+        <section class="card created-card">
+            <h2 id="projectName">Новый проект</h2>
+            <ul class="created-list">
+                <li>Название и описание сохранены</li>
+                <li id="membersItem" hidden>Участники и их роли добавлены</li>
+                <li id="repoItem" hidden>Репозиторий подключён</li>
+                <li class="created-notified">Участники уведомлены</li>
+            </ul>
+        </section>
+
+        <p class="created-actions">
+            <a class="btn btn-primary" href="/projects.html">К списку проектов</a>
+        </p>
+    </main>
+
+    <script type="module" src="/project-created.js"></script>
+</body>
+</html>

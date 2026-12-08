@@ -73,11 +73,12 @@ def expect(name, result, status, key=None):
     return payload
 
 
-def new_user(prefix):
+def new_user(prefix, patronymic=None):
     c = Client()
     email = f"{prefix}-{uuid.uuid4().hex[:8]}@example.org"
     payload = expect(f"register {prefix}", c.call("POST", "/api/auth/register",
-                     {"fullName": prefix.title(), "email": email, "password": "Password-123"}), 201, "user")
+                     {"firstName": prefix.title(), "lastName": "Тестов", "patronymic": patronymic,
+                      "email": email, "password": "Password-123"}), 201, "user")
     return c, email, payload["user"]
 
 
@@ -87,16 +88,20 @@ expect("health", anon.call("GET", "/api/health"), 200, "ok")
 r = anon.call("GET", "/api/auth/me")
 check("me without session -> 401 {error}", r[0] == 401 and "error" in r[1], str(r))
 expect("bad email rejected", anon.call("POST", "/api/auth/register",
-       {"fullName": "X", "email": "nope", "password": "Password-123"}), 400, "error")
+       {"firstName": "X", "lastName": "Y", "email": "nope", "password": "Password-123"}), 400, "error")
 expect("short password rejected", anon.call("POST", "/api/auth/register",
-       {"fullName": "X", "email": "x@example.org", "password": "short"}), 400, "error")
+       {"firstName": "X", "lastName": "Y", "email": "x@example.org", "password": "short"}), 400, "error")
+expect("missing first name rejected", anon.call("POST", "/api/auth/register",
+       {"lastName": "Y", "email": "x2@example.org", "password": "Password-123"}), 400, "error")
 expect("malformed JSON rejected", anon.call("POST", "/api/auth/login", raw_body=b"{not json"), 400, "error")
 
 alice, alice_email, alice_u = new_user("alice")
-bob, bob_email, bob_u = new_user("bob")
+bob, bob_email, bob_u = new_user("bob", patronymic="Тестович")
 carol, carol_email, carol_u = new_user("carol")
+check("patronymic stored", bob_u["patronymic"] == "Тестович" and bob_u["fullName"] == "Bob Тестов Тестович", str(bob_u))
+check("nullable patronymic", alice_u["patronymic"] is None, str(alice_u))
 expect("duplicate email -> 409", Client().call("POST", "/api/auth/register",
-       {"fullName": "Dup", "email": alice_email.upper(), "password": "Password-123"}), 409, "error")
+       {"firstName": "Dup", "lastName": "Y", "email": alice_email.upper(), "password": "Password-123"}), 409, "error")
 expect("wrong password -> 401", Client().call("POST", "/api/auth/login",
        {"email": alice_email, "password": "wrong-password"}), 401, "error")
 expect("unknown email -> 401", Client().call("POST", "/api/auth/login",
@@ -176,7 +181,7 @@ types = [e["type"] for e in events]
 expected = ["CREATED", "ASSIGNED", "TAKEN", "FIX_SUBMITTED", "REOPENED", "TAKEN", "DECLINED", "ASSIGNED",
             "TAKEN", "FIX_SUBMITTED", "CLOSED", "ARCHIVED"]
 check("history is complete and chronological", types == expected, str(types))
-check("event notes carry details", events[1]["note"] == "Alice" and any(e["note"] == "no capacity" for e in events))
+check("event notes carry details", events[1]["note"] == alice_u["fullName"] and any(e["note"] == "no capacity" for e in events))
 
 print("== manager-only properties, releases")
 t2 = admin.call("POST", f"/api/projects/{pid}/tickets", {"title": "Slow page", "description": "d", "priority": "LOW"})[1]["ticket"]

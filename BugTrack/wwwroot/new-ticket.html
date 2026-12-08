@@ -20,7 +20,7 @@
             </nav>
         </div>
         <div class="topbar-right">
-            <span class="muted">Уведомления</span>
+            <a class="muted notif-link" href="/notifications.html">Уведомления</a>
             <span class="role-chip badge" hidden></span>
             <button type="button" class="avatar" aria-label="Профиль"
                     onclick="location.assign('/profile.html')"></button>
@@ -28,29 +28,64 @@
     </header>
 
     <div class="layout">
-        <aside class="sidebar">
-            <h2>Разделы</h2>
-            <a class="side-link" id="queueLink" href="/projects.html">Очередь</a>
-        </aside>
+        <aside class="sidebar" id="sidebar"></aside>
         <main class="content">
-            <div class="page-head">
-                <h1>Новый тикет</h1>
+            <div class="page-head form-head">
+                <div>
+                    <h1>Новый тикет</h1>
+                    <p class="muted">Обязательные поля отмечены * · вложения необязательны</p>
+                </div>
+                <div class="form-head-actions">
+                    <a class="btn" id="cancelBtn" href="/queue.html">Отмена</a>
+                    <button type="submit" form="ticketForm" class="btn btn-primary" id="createBtn">Создать тикет</button>
+                </div>
             </div>
-            <div class="card narrow-wide">
-                <p class="muted">Страница в разработке.</p>
-            </div>
+
+            <div class="alert" role="alert" hidden id="alert"></div>
+
+            <form id="ticketForm" class="card form-card">
+                <div class="alert" role="alert" hidden></div>
+
+                <label for="projectField">Проект</label>
+                <input id="projectField" type="text" readonly tabindex="-1" autocomplete="off">
+
+                <label for="title">Название *</label>
+                <input id="title" name="title" required maxlength="200" autocomplete="off"
+                       placeholder="Краткое описание проблемы">
+
+                <label for="description">Описание *</label>
+                <textarea id="description" name="description" required maxlength="10000" rows="4"
+                          placeholder="Что происходит и как это проявляется?"></textarea>
+
+                <label for="steps">Шаги воспроизведения *</label>
+                <textarea id="steps" name="steps" required maxlength="10000" rows="5"
+                          placeholder="1. Открыть&hellip;&#10;2. Нажать&hellip;&#10;3. Проверить&hellip;"></textarea>
+
+                <div class="prio-row">
+                    <div class="prio-field">
+                        <label for="priority">Приоритет *</label>
+                        <select id="priority" name="priority" required>
+                            <option value="CRITICAL">P1 · Критический</option>
+                            <option value="HIGH" selected>P2 · Высокий</option>
+                            <option value="MEDIUM">P3 · Средний</option>
+                            <option value="LOW">P4 · Низкий</option>
+                        </select>
+                    </div>
+                    <p class="muted prio-hint">Исполнителя и дедлайн назначит менеджер после создания тикета.</p>
+                </div>
+
+                <label>Вложения</label>
+                <p class="muted attach-hint" hidden id="attachList"></p>
+                <div class="dropzone" id="dropzone" tabindex="0" role="button"
+                     aria-label="Добавить вложения">
+                    <p class="dropzone-title">Перетащите файлы сюда</p>
+                    <p class="muted dropzone-sub">или нажмите для выбора</p>
+                </div>
+                <input type="file" id="fileInput" multiple hidden>
+            </form>
         </main>
     </div>
 
-    <script type="module">
-        import { initProjectPage } from "/app.js";
-
-        const ctx = await initProjectPage();
-        if (ctx) {
-            const id = ctx.project.id;
-            document.getElementById("backLink").href = `/queue.html?id=${id}`;
-            document.getElementById("queueLink").href = `/queue.html?id=${id}`;
-        }
-    </script>
+    <script type="module" src="/new-ticket.js"></script>
 </body>
 </html>

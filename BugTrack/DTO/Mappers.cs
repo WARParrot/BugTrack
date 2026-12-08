@@ -7,7 +7,7 @@ namespace BugTrack.DTO;
 public static class Mappers
 {
     public static UserDto ToDto(this User u) =>
-        new(u.Id, u.FullName, u.Email.Value, u.IsAdmin, u.CreatedAt);
+        new(u.Id, u.FirstName, u.LastName, u.Patronymic, u.FullName, u.Email.Value, u.IsAdmin, u.CreatedAt);
 
     public static MembershipDto ToDto(this Membership m) => new(m.Id, m.Role, m.User.ToDto());
 
@@ -38,6 +38,7 @@ public static class Mappers
         new(
             t.Id,
             t.Project.Id,
+            t.Number,
             t.Title,
             t.Description,
             t.StepsToReproduce,
@@ -45,6 +46,7 @@ public static class Mappers
             t.Priority,
             t.Reporter.ToDto(),
             t.Assignee?.ToDto(),
+            t.Reviewer?.ToDto(),
             t.Deadline?.DueAt,
             t.Release?.ToDto(),
             t.MergeRequestUrl,
@@ -57,5 +59,17 @@ public static class Mappers
         new(e.Id, e.Type, e.Actor.ToDto(), e.Note, e.OccurredAt);
 
     public static NotificationDto ToDto(this Notification n) =>
-        new(n.Id, n.Message, n.IsRead, n.CreatedAt);
+        new(
+            n.Id,
+            n.Message,
+            n.IsRead,
+            n.CreatedAt,
+            n.Actor?.ToDto(),
+            n.Ticket is null
+                ? null
+                : new NotificationTicketDto(
+                    n.Ticket.Id,
+                    n.Ticket.Status,
+                    n.Ticket.Assignee?.Id,
+                    n.Ticket.MergeRequestUrl is not null));
 }

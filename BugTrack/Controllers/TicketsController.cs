@@ -53,6 +53,10 @@ public sealed class TicketsController : ApiControllerBase
     public async Task<ActionResult<TicketResponse>> Close(Guid id, CancellationToken ct) =>
         new TicketResponse(await _tickets.VerifyAndCloseAsync(id, CurrentUserId, ct));
 
+    [HttpPost("tickets/{id}/start-review")]
+    public async Task<ActionResult<TicketResponse>> StartReview(Guid id, CancellationToken ct) =>
+        new TicketResponse(await _tickets.StartReviewAsync(id, CurrentUserId, ct));
+
     [HttpPost("tickets/{id}/reopen")]
     public async Task<ActionResult<TicketResponse>> Reopen(Guid id, ReasonRequest request, CancellationToken ct) =>
         new TicketResponse(await _tickets.RequestReworkAsync(id, CurrentUserId, request.Reason, ct));

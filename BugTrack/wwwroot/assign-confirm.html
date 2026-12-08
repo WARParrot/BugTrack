@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Подтвердить назначение · BugTrack</title>
+    <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-left">
+            <a class="icon-btn" href="/projects.html" aria-label="К проектам">&#8592;</a>
+            <a class="brand" href="/projects.html">BugTrack</a>
+            <span class="proj-pill" hidden></span>
+            <nav class="proj-nav">
+                <a data-project-tab="/project.html">Проекты</a>
+                <a data-project-tab="/project.html">Обзор</a>
+                <a data-project-tab="/participants.html">Участники</a>
+            </nav>
+        </div>
+        <div class="topbar-right">
+            <a class="muted notif-link" href="/notifications.html">Уведомления</a>
+            <span class="role-chip badge" hidden></span>
+            <button type="button" class="avatar" aria-label="Профиль"
+                    onclick="location.assign('/profile.html')"></button>
+        </div>
+    </header>
+
+    <main class="content">
+        <h1>Подтвердить назначение участника</h1>
+        <p class="muted confirm-hint">Выбранный участник получит доступ к проекту <span id="projName"></span> и назначенную роль.</p>
+
+        <div class="alert" role="alert" hidden id="alert"></div>
+
+        <section class="card confirm-card">
+            <p class="confirm-line"><strong id="memberLine">…</strong></p>
+            <p class="muted" id="confirmHint">Изменение роли будет сохранено для проекта.</p>
+            <div class="confirm-actions">
+                <button type="button" class="btn" id="cancelBtn">Отмена</button>
+                <button type="button" class="btn btn-primary" id="confirmBtn">Подтвердить назначение</button>
+            </div>
+        </section>
+    </main>
+
+    <script type="module" src="/assign-confirm.js"></script>
+</body>
+</html>

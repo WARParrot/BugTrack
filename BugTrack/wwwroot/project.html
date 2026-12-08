@@ -20,7 +20,7 @@
             </nav>
         </div>
         <div class="topbar-right">
-            <span class="muted">Уведомления</span>
+            <a class="muted notif-link" href="/notifications.html">Уведомления</a>
             <span class="role-chip badge" hidden></span>
             <button type="button" class="avatar" aria-label="Профиль"
                     onclick="location.assign('/profile.html')"></button>
@@ -49,6 +49,20 @@
             </div>
 
             <p class="deadline-line" id="deadlineLine" hidden></p>
+
+            <section class="card admin-workspace" id="adminWorkspace" hidden>
+                <h2>Управление проектом</h2>
+                <p class="admin-desc">Администратор создаёт проект, добавляет участников и назначает роли.</p>
+                <p class="admin-count" id="adminCount"></p>
+
+                <h3>Рабочие экраны ролей в <span id="adminProjCode"></span></h3>
+                <p class="muted">Управление составом проекта</p>
+                <div class="admin-actions">
+                    <a class="btn btn-primary" id="assignManagersBtn">Назначить менеджеров</a>
+                    <a class="btn" id="assignDevelopersBtn">Открыть экран разработчика</a>
+                    <a class="btn" id="assignTestersBtn">Открыть экран тестировщика</a>
+                </div>
+            </section>
         </main>
     </div>
 
@@ -70,6 +84,9 @@
             document.getElementById("projTitle").textContent = `Обзор проекта ${project.name}`;
             document.getElementById("repoUrl").textContent = project.repository?.url ?? "";
             document.getElementById("manageRepoBtn").hidden = role !== "PROJECT_MANAGER";
+            document.getElementById("manageRepoBtn").addEventListener("click", () => {
+                location.assign(`/repository-settings.html?id=${project.id}`);
+            });
 
             const alertEl = document.getElementById("alert");
             try {
@@ -86,6 +103,27 @@
                     .sort((a, b) => new Date(a.deadline) - new Date(b.deadline))[0];
 
                 renderQueueSidebar(document.getElementById("sidebar"), tickets, project.id, me);
+
+                const activeCount = tickets.filter(isActive).length;
+                const openCount = tickets.filter((t) => t.status === "OPEN").length;
+                const reviewCount = tickets.filter((t) => t.status === "READY_FOR_REVIEW").length;
+
+                // Рабочее пространство администратора (макет 50_r17c2)
+                if (me.isAdmin) {
+                    const ws = document.getElementById("adminWorkspace");
+                    document.getElementById("adminCount").textContent =
+                        `Тикеты проекта: ${openCount} открытых · ${reviewCount} на проверке`;
+                    document.getElementById("adminProjCode").textContent = project.name;
+                    for (const [btnId, targetRole] of [
+                        ["assignManagersBtn", "PROJECT_MANAGER"],
+                        ["assignDevelopersBtn", "DEVELOPER"],
+                        ["assignTestersBtn", "TESTER"],
+                    ]) {
+                        const btn = document.getElementById(btnId);
+                        btn.href = `/assign-member.html?id=${project.id}&role=${targetRole}`;
+                    }
+                    ws.hidden = false;
+                }
 
                 if (nearest) {
                     const ticketNo = nearest.id.split("-")[0].toUpperCase();

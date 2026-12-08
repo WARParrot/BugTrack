@@ -20,7 +20,7 @@
             </nav>
         </div>
         <div class="topbar-right">
-            <span class="muted">Уведомления</span>
+            <a class="muted notif-link" href="/notifications.html">Уведомления</a>
             <span class="role-chip badge" hidden></span>
             <button type="button" class="avatar" aria-label="Профиль"
                     onclick="location.assign('/profile.html')"></button>
@@ -34,45 +34,34 @@
         </aside>
         <main class="content">
             <div class="page-head">
-                <h1 id="title">Участники</h1>
-                <button type="button" id="addMemberBtn" class="btn btn-primary" hidden>Добавить участника</button>
+                <div class="page-head-left">
+                    <h1 id="title">Участники</h1>
+                    <button type="button" id="addMemberBtn" class="btn btn-primary" hidden>Добавить участника</button>
+                </div>
             </div>
 
+            <div class="banner-success" role="status" hidden id="successBanner"></div>
             <div class="alert" role="alert" hidden id="alert"></div>
-
-            <div class="card" id="addCard" hidden>
-                <form id="addForm">
-                    <div class="alert" role="alert" hidden></div>
-                    <div class="add-row">
-                        <div class="add-field">
-                            <label for="addEmail">Email</label>
-                            <input type="email" id="addEmail" name="email" required
-                                   placeholder="user@company.ru" autocomplete="off">
-                        </div>
-                        <div class="add-field">
-                            <label for="addRole">Роль</label>
-                            <select id="addRole" name="role">
-                                <option value="DEVELOPER">Разработчик</option>
-                                <option value="TESTER">Тестировщик</option>
-                                <option value="PROJECT_MANAGER">Менеджер</option>
-                            </select>
-                        </div>
-                        <div class="add-actions">
-                            <button type="submit" class="btn btn-primary">Добавить</button>
-                            <button type="button" class="btn" id="addCancelBtn">Отмена</button>
-                        </div>
-                    </div>
-                </form>
-            </div>
 
             <div class="card">
                 <p class="muted" id="status">Загрузка…</p>
-                <table hidden>
+                <table class="members-table" hidden>
                     <thead>
                         <tr><th>Участник</th><th>Роль</th><th>Действия</th></tr>
                     </thead>
                     <tbody></tbody>
                 </table>
+            </div>
+
+            <div class="modal-overlay" id="removeModal" hidden>
+                <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+                    <h2 id="modalTitle">Удалить участника</h2>
+                    <p class="muted" id="modalText"></p>
+                    <div class="modal-actions">
+                        <button type="button" class="btn" id="modalCancelBtn">Отмена</button>
+                        <button type="button" class="btn btn-danger" id="modalConfirmBtn">Удалить участника</button>
+                    </div>
+                </div>
             </div>
         </main>
     </div>
@@ -81,23 +70,30 @@
         import { api, ApiError, initProjectPage, ROLE_LABELS, showError } from "/app.js";
 
         const MANAGER = "PROJECT_MANAGER";
-        const EDITABLE = new Set(["DEVELOPER", "TESTER", MANAGER]);
         const alertEl = document.getElementById("alert");
+        const bannerEl = document.getElementById("successBanner");
         const statusEl = document.getElementById("status");
         const table = document.querySelector("table");
         const tbody = table.querySelector("tbody");
         const addBtn = document.getElementById("addMemberBtn");
-        const addCard = document.getElementById("addCard");
-        const addForm = document.getElementById("addForm");
-        const addAlert = addForm.querySelector(".alert");
-        const addSubmit = addForm.querySelector("button[type=submit]");
+
+        const modal = document.getElementById("removeModal");
+        const modalTitle = document.getElementById("modalTitle");
+        const modalText = document.getElementById("modalText");
+        const modalConfirmBtn = document.getElementById("modalConfirmBtn");
 
         let ctx = null;
-        let adminMode = false;
+        let canManage = false;
+        let pendingRemoval = null;
 
         function initialsOf(fullName) {
             const parts = String(fullName).trim().split(/\s+/).filter(Boolean);
             return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase();
+        }
+
+        function isFeminine(fullName) {
+            const last = String(fullName).trim().slice(-1).toLowerCase();
+            return last === "а" || last === "я";
         }
 
         function cell(content) {
@@ -127,33 +123,34 @@
         }
 
         function roleCell(m) {
-            if (adminMode && EDITABLE.has(m.role) && m.user.id !== ctx.me.id) {
-                const select = document.createElement("select");
-                select.className = "role-select";
-                select.setAttribute("aria-label", "Роль участника");
-                for (const [value, label] of Object.entries(ROLE_LABELS)) {
-                    const option = document.createElement("option");
-                    option.value = value;
-                    option.textContent = label;
-                    if (value === m.role) option.selected = true;
-                    select.append(option);
-                }
-                select.addEventListener("change", () => changeRole(m, select));
-                return cell(select);
+            if (!canManage || m.user.id === ctx.me.id) return cell(ROLE_LABELS[m.role] ?? m.role);
+            const select = document.createElement("select");
+            select.className = "role-select";
+            select.setAttribute("aria-label", "Роль участника");
+            for (const [value, label] of Object.entries(ROLE_LABELS)) {
+                if (value === "ADMIN") continue;
+                const option = document.createElement("option");
+                option.value = value;
+                option.textContent = label;
+                if (value === m.role) option.selected = true;
+                select.append(option);
             }
-            return cell(ROLE_LABELS[m.role] ?? m.role);
+            select.addEventListener("change", () => {
+                location.assign(`/role-change-confirm.html?id=${ctx.project.id}&userId=${m.user.id}`
+                    + `&from=${encodeURIComponent(m.role)}&to=${encodeURIComponent(select.value)}`
+                    + `&name=${encodeURIComponent(m.user.fullName)}`);
+            });
+            return cell(select);
         }
 
         function actionsCell(m) {
-            if (adminMode && EDITABLE.has(m.role) && m.user.id !== ctx.me.id) {
-                const btn = document.createElement("button");
-                btn.type = "button";
-                btn.className = "btn btn-danger";
-                btn.textContent = "Удалить";
-                btn.addEventListener("click", () => removeMember(m));
-                return cell(btn);
-            }
-            return cell("—");
+            if (!canManage || m.user.id === ctx.me.id) return cell("—");
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "btn btn-danger";
+            btn.textContent = "Удалить";
+            btn.addEventListener("click", () => openRemoveModal(m));
+            return cell(btn);
         }
 
         function buildRow(m) {
@@ -170,6 +167,26 @@
             });
         }
 
+        function showResultBanner() {
+            const params = new URLSearchParams(location.search);
+            const projectName = ctx.project.name;
+            const added = params.get("added");
+            const roleChanged = params.get("roleChanged");
+            const removed = params.get("removed");
+            if (added) {
+                bannerEl.textContent =
+                    `${added} ${isFeminine(added) ? "добавлена" : "добавлен"} в проект ${projectName}; доступ и роль назначены.`;
+            } else if (roleChanged) {
+                bannerEl.textContent = `Роль ${roleChanged} изменена на ${params.get("to")}.`;
+            } else if (removed) {
+                bannerEl.textContent =
+                    `${removed} ${isFeminine(removed) ? "удалена" : "удалён"} из проекта ${projectName}.`;
+            } else {
+                return;
+            }
+            bannerEl.hidden = false;
+        }
+
         function render() {
             const members = ctx.project.members;
             if (members.length === 0) {
@@ -184,81 +201,56 @@
             statusEl.hidden = true;
         }
 
-        async function reload() {
-            const { project } = await api(`/projects/${ctx.project.id}`);
-            ctx.project = project;
-            render();
+        function openRemoveModal(m) {
+            pendingRemoval = m;
+            modalTitle.textContent = `Удалить ${m.user.fullName} из проекта?`;
+            modalText.textContent =
+                `${m.user.fullName} потеряет доступ к тикетам и репозиторию ${ctx.project.name}. `
+                + "Участника можно будет добавить снова.";
+            modal.hidden = false;
         }
 
-        async function changeRole(m, select) {
-            const role = select.value;
-            select.disabled = true;
-            try {
-                await api(`/projects/${ctx.project.id}/members/${m.user.id}`, {
-                    method: "PATCH",
-                    body: { role },
-                });
-                await reload();
-            } catch (e) {
-                select.value = m.role;
-                showError(alertEl, e instanceof ApiError ? e.message : "Не удалось изменить роль");
-            } finally {
-                select.disabled = false;
-            }
+        function closeRemoveModal() {
+            pendingRemoval = null;
+            modal.hidden = true;
         }
 
-        async function removeMember(m) {
-            if (!confirm(`Удалить участника ${m.user.fullName}?`)) return;
+        document.getElementById("modalCancelBtn").addEventListener("click", closeRemoveModal);
+
+        modal.addEventListener("click", (event) => {
+            if (event.target === modal) closeRemoveModal();
+        });
+
+        modalConfirmBtn.addEventListener("click", async () => {
+            if (!pendingRemoval) return;
+            const member = pendingRemoval;
+            modalConfirmBtn.disabled = true;
             try {
-                await api(`/projects/${ctx.project.id}/members/${m.user.id}`, { method: "DELETE" });
-                await reload();
+                await api(`/projects/${ctx.project.id}/members/${member.user.id}`, { method: "DELETE" });
+                location.replace(
+                    `/participants.html?id=${ctx.project.id}&removed=${encodeURIComponent(member.user.fullName)}`);
             } catch (e) {
+                closeRemoveModal();
                 showError(alertEl, e instanceof ApiError ? e.message : "Не удалось удалить участника");
+            } finally {
+                modalConfirmBtn.disabled = false;
             }
-        }
+        });
 
-        function toggleAddForm(show) {
-            addCard.hidden = !show;
-            addBtn.hidden = show;
-            if (show) {
-                addForm.reset();
-                addAlert.hidden = true;
-                document.getElementById("addEmail").focus();
-            }
-        }
-
-        addBtn.addEventListener("click", () => toggleAddForm(addCard.hidden));
-
-        document.getElementById("addCancelBtn").addEventListener("click", () => toggleAddForm(false));
-
-        addForm.addEventListener("submit", async (event) => {
-            event.preventDefault();
-            addAlert.hidden = true;
-            addSubmit.disabled = true;
-            const data = Object.fromEntries(new FormData(addForm));
-            try {
-                await api(`/projects/${ctx.project.id}/members`, {
-                    method: "POST",
-                    body: { email: data.email, role: data.role },
-                });
-                addForm.reset();
-                await reload();
-                toggleAddForm(false);
-            } catch (e) {
-                showError(addAlert, e instanceof ApiError ? e.message : "Не удалось добавить участника");
-                addSubmit.disabled = false;
-            }
+        addBtn.addEventListener("click", () => {
+            location.assign(`/pick-member.html?id=${ctx.project.id}`);
         });
 
         ctx = await initProjectPage();
         if (ctx) {
-            adminMode = ctx.role === MANAGER && ctx.me.isAdmin;
+            canManage = ctx.role === MANAGER;
 
             if (ctx.role !== MANAGER) {
                 location.replace(`/project.html?id=${ctx.project.id}`);
             } else {
                 document.getElementById("title").textContent = `Участники проекта ${ctx.project.name}`;
                 addBtn.hidden = false;
+                showResultBanner();
 
                 try {
                     render();
