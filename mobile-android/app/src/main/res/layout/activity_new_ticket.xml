@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="16dp">
+
+    <EditText android:id="@+id/title"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:hint="Заголовок" android:inputType="textCapSentences" />
+    <EditText android:id="@+id/desc"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:hint="Описание" android:inputType="textMultiLine" android:minLines="3" />
+    <EditText android:id="@+id/steps"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:hint="Шаги воспроизведения (необязательно)" android:inputType="textMultiLine" android:minLines="2" />
+    <Spinner android:id="@+id/priority"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" />
+    <Button android:id="@+id/create"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="16dp" android:text="Создать" />
+</LinearLayout>

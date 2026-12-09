@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BugTrack</string>
+    <string name="projects">Проекты</string>
+    <string name="queue">Очередь</string>
+    <string name="new_ticket">Новый тикет</string>
+    <string name="notifications">Уведомления</string>
+    <string name="login">Войти</string>
+    <string name="server_url">Адрес сервера (https://…)</string>
+    <string name="email">Email</string>
+    <string name="password">Пароль</string>
+    <string name="logout">Выйти</string>
+    <string name="steps_prefix">Шаги воспроизведения: %1$s</string>
+    <string name="send">Отправить</string>
+    <string name="comment_hint">Комментарий…</string>
+    <string name="no_projects">Проектов пока нет</string>
+    <string name="no_tickets">Тикетов нет</string>
+    <string name="no_notifications">Уведомлений нет</string>
+</resources>
