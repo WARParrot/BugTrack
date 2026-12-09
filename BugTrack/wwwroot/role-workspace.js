@@ -1,6 +1,3 @@
-// Рабочие экраны ролей (макеты 63_r21c3 «менеджер» и 64_r22c1 «разработчик»).
-// URL: /role-workspace.html?id=<проект>&ticket=<тикет> — сводка по тикету для
-// роли пользователя: свойства, действия роли и обсуждение в одном месте.
 
 import { api, ApiError, initProjectPage, showError } from "/app.js";
 import { loadTickets, renderQueueSidebar } from "/queue-sidebar.js";
@@ -80,7 +77,6 @@ initProjectPage().then(async (ctx) => {
         const tickets = await loadTickets(projectId);
         renderQueueSidebar(document.getElementById("sidebar"), tickets, projectId, me, ticketId);
     } catch {
-        // боковая панель второстепенна
     }
 
     let ticket;

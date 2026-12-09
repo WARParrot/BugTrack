@@ -64,6 +64,10 @@
 
                     <h2>Вложения</h2>
                     <ul class="attachment-list" id="attachments"></ul>
+                    <p class="attach-upload-line">
+                        <button type="button" class="btn" id="attachBtn" hidden>Прикрепить файл</button>
+                        <input type="file" id="attachInput" multiple hidden>
+                    </p>
 
                     <p class="mr-line" id="mrLine" hidden>
                         <span class="mr-label">Merge Request:</span>
@@ -156,9 +160,13 @@
         const EVENT_LABELS = {
             CREATED: "создал",
             ASSIGNED: "назначил исполнителем",
+            CLAIMED: "взял тикет себе",
+            UNASSIGNED: "снял исполнителя",
+            UPDATED: "обновил данные тикета",
             TAKEN: "взял в работу",
             DECLINED: "отклонил",
             FIX_SUBMITTED: "отправил исправление",
+            MR_CHANGES_REQUESTED: "запросил изменения в MR",
             REVIEW_STARTED: "начал проверку",
             REOPENED: "вернул на доработку",
             CLOSED: "закрыл",
@@ -218,6 +226,21 @@
             }
         }
 
+        function formatSize(bytes) {
+            if (!bytes && bytes !== 0) return "";
+            if (bytes < 1024) return `${bytes} Б`;
+            if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} КБ`;
+            return `${(bytes / (1024 * 1024)).toFixed(1)} МБ`;
+        }
+
+        function isImageType(contentType) {
+            return Boolean(contentType && contentType.startsWith("image/"));
+        }
+
+        function attachmentRef(a) {
+            return a.isUploadedFile ? `/api/files/${a.id}` : a.url;
+        }
+
         function mrRef(url) {
             const last = fileOf(url);
             return /^\d+$/.test(last) ? `!${last}` : last;
@@ -237,9 +260,26 @@
                 && (ticket.status === "OPEN" || ticket.status === "REOPENED");
         }
 
+
+        function canClaim() {
+            return isDeveloper() && !ticket.assignee && ticket.status === "OPEN";
+        }
+
         function canDecline() {
             return isDeveloper() && isAssignee()
+                && (ticket.status === "OPEN" || ticket.status === "REOPENED" || ticket.status === "IN_PROGRESS");
+        }
+
+        function canUnassign() {
+            return isManager()
+                && Boolean(ticket.assignee)
                 && (ticket.status === "OPEN" || ticket.status === "REOPENED");
+        }
+
+        function canUpdateDetails() {
+            const canEdit = ticket.reporter.id === ctx.me.id || isManager() || ctx.me.isAdmin;
+            return canEdit
+                && ticket.status !== "CLOSED" && ticket.status !== "ARCHIVED";
         }
 
         function canAttachMr() {
@@ -267,6 +307,10 @@
             return isTester() && ticket.status === "READY_FOR_REVIEW";
         }
 
+        function canRequestMrChanges() {
+            return isTester() && ticket.status === "READY_FOR_REVIEW" && Boolean(ticket.mergeRequestUrl);
+        }
+
         function canPickRelease() {
             return (isTester() || isManager()) && ticket.status === "READY_FOR_REVIEW";
         }
@@ -287,7 +331,6 @@
             return isManager() && ticket.status === "CLOSED";
         }
 
-        // ----- Модальные окна (17_r06c2, 59_r20c2, 29_r10c2) -----
 
         function openModal(content) {
             const card = document.getElementById("modalCard");
@@ -355,6 +398,56 @@
             ));
         }
 
+        function unassignModal() {
+            openModal(modalForm(
+                "Снять исполнителя",
+                `Исполнитель ${ticket.assignee.fullName} будет освобождён, тикет вернётся в статус OPEN.`,
+                `<textarea name="reason" maxlength="2000" required
+                          placeholder="Например: исполнитель недоступен, назначить другого"></textarea>`,
+                "Снять исполнителя", true,
+                (data) => api(`/tickets/${ticket.id}/unassign`, { method: "POST", body: { reason: data.reason.trim() } }),
+            ));
+        }
+
+        function updateDetailsModal() {
+            const form = modalForm(
+                "Обновить данные тикета",
+                "Исправьте название, описание и шаги воспроизведения.",
+                `<label for="editTitle">Название *</label>
+                 <input id="editTitle" name="title" required maxlength="200">
+                 <label for="editDescription">Описание *</label>
+                 <textarea id="editDescription" name="description" required maxlength="10000"></textarea>
+                 <label for="editSteps">Шаги воспроизведения</label>
+                 <textarea id="editSteps" name="stepsToReproduce" maxlength="10000"></textarea>`,
+                "Сохранить", false,
+                async (data) => {
+                    await api(`/tickets/${ticket.id}`, {
+                        method: "PUT",
+                        body: {
+                            title: data.title.trim(),
+                            description: data.description.trim(),
+                            stepsToReproduce: (data.stepsToReproduce ?? "").trim(),
+                        },
+                    });
+                },
+            );
+            form.querySelector("[name=title]").value = ticket.title;
+            form.querySelector("[name=description]").value = ticket.description;
+            form.querySelector("[name=stepsToReproduce]").value = ticket.stepsToReproduce ?? "";
+            openModal(form);
+        }
+
+        function mrChangesModal() {
+            openModal(modalForm(
+                "Запросить изменения в MR",
+                `Merge Request: ${mrRef(ticket.mergeRequestUrl)}. Тикет вернётся исполнителю с вашими замечаниями.`,
+                `<textarea name="reason" maxlength="2000" required
+                          placeholder="Например: не покрыты тестами, ломает смежный функционал"></textarea>`,
+                "Запросить изменения", false,
+                (data) => api(`/tickets/${ticket.id}/mr-changes`, { method: "POST", body: { reason: data.reason.trim() } }),
+            ));
+        }
+
         function deleteModal() {
             openModal(modalForm(
                 "Удалить тикет?",
@@ -378,7 +471,6 @@
             ));
         }
 
-        // Календарь дедлайна: обычный выбор месяца (29_r10c2).
         function deadlineModal() {
             const form = document.createElement("form");
             form.innerHTML = `
@@ -419,7 +511,7 @@
                     gridEl.append(el("div", "cal-dow", dow));
                 }
                 const first = new Date(year, month, 1);
-                const offset = (first.getDay() + 6) % 7; // неделя с понедельника
+                const offset = (first.getDay() + 6) % 7;
                 const days = new Date(year, month + 1, 0).getDate();
                 for (let i = 0; i < offset; i++) gridEl.append(el("button", "cal-day empty"));
 
@@ -508,11 +600,13 @@
         function renderActions() {
             actionsEl.replaceChildren();
 
-            // Менеджер: назначить исполнителя / изменить приоритет / дедлайн / архив.
             if (canAssign()) {
                 actionsEl.append(actionButton("Назначить исполнителя", false, () => {
                     location.assign(`/pick-developer.html?id=${ctx.project.id}&ticket=${ticket.id}`);
                 }));
+            }
+            if (canUnassign()) {
+                actionsEl.append(actionButton("Снять исполнителя", false, unassignModal));
             }
             if (canPickPriority()) {
                 actionsEl.append(actionButton("Изменить приоритет", false, () => {
@@ -526,6 +620,10 @@
                 actionsEl.append(actionButton("В архив", false, async () => {
                     await api(`/tickets/${ticket.id}/archive`, { method: "POST" });
                 }));
+            }
+
+            if (canUpdateDetails()) {
+                actionsEl.append(actionButton("Обновить данные", false, updateDetailsModal));
             }
 
             if (canSubmitFix()) {
@@ -545,6 +643,11 @@
                     await api(`/tickets/${ticket.id}/take`, { method: "POST" });
                 }));
             }
+            if (canClaim()) {
+                actionsEl.append(actionButton("Взять тикет себе", true, async () => {
+                    await api(`/tickets/${ticket.id}/claim`, { method: "POST" });
+                }));
+            }
             if (canDecline()) {
                 actionsEl.append(actionButton("Отклонить", false, declineModal));
             }
@@ -555,7 +658,6 @@
                 }));
             }
 
-            // Тестировщик: проверить / вернуть на доработку / выбрать релиз / закрыть (8_r03c2).
             if (canStartReview()) {
                 actionsEl.append(actionButton("Проверить", false, async () => {
                     await api(`/tickets/${ticket.id}/start-review`, { method: "POST" });
@@ -564,6 +666,10 @@
 
             if (canReopen()) {
                 actionsEl.append(actionButton("Вернуть на доработку", false, reworkModal));
+            }
+
+            if (canRequestMrChanges()) {
+                actionsEl.append(actionButton("Запросить изменения в MR", false, mrChangesModal));
             }
 
             if (canClose()) {
@@ -582,7 +688,6 @@
                 actionsEl.append(closeBtn);
             }
 
-            // Менеджер на закрытом тикете: удалить (16_r06c1 / 42_r14c3).
             if (canDelete()) {
                 actionsEl.append(actionButton("Удалить тикет", false, deleteModal));
             }
@@ -598,7 +703,6 @@
             createdLine.textContent =
                 `Создан ${ticket.reporter.fullName} · ${formatDateTime(ticket.createdAt)}`;
 
-            // Подсказка по статусу; для доработки добавляем причину возврата (23_r08c2).
             let note = STATUS_HINTS[ticket.status] ?? "";
             if (ticket.status === "REOPENED") {
                 const reopenEvent = [...events]
@@ -645,20 +749,33 @@
         function renderAttachments() {
             attachmentsEl.replaceChildren();
             const items = ticket.attachments ?? [];
-            items.forEach((a, i) => {
-                if (i > 0) attachmentsEl.append("  ");
-                const item = el("span", "attachment-item");
-                item.append(el("span", "attachment-kind", a.type));
-                item.append(el("span", null, " · "));
-                const link = el("a", null, fileOf(a.url));
-                link.href = a.url;
-                link.target = "_blank";
-                link.rel = "noopener";
-                item.append(link);
-                attachmentsEl.append(item);
-            });
             if (items.length === 0) {
                 attachmentsEl.append(el("li", "muted", "Вложений нет."));
+            }
+            for (const a of items) {
+                const item = el("li", "attachment-item");
+                const link = el("a", "attachment-link", a.isUploadedFile ? (a.fileName ?? "файл") : fileOf(a.url));
+                link.href = attachmentRef(a);
+                link.target = "_blank";
+                link.rel = "noopener";
+                item.append(el("span", "attachment-kind", a.type), el("span", null, " · "), link);
+                if (a.isUploadedFile) {
+                    const size = formatSize(a.sizeBytes);
+                    if (size) item.append(el("span", "muted", ` · ${size}`));
+                    if (isImageType(a.contentType)) {
+                        const thumb = el("img", "attachment-thumb");
+                        thumb.src = attachmentRef(a);
+                        thumb.alt = a.fileName ?? "";
+                        thumb.loading = "lazy";
+                        thumb.addEventListener("click", () => attachmentPreviewModal(a));
+                        item.append(thumb);
+                        link.addEventListener("click", (event) => {
+                            event.preventDefault();
+                            attachmentPreviewModal(a);
+                        });
+                    }
+                }
+                attachmentsEl.append(item);
             }
 
             if (ticket.mergeRequestUrl) {
@@ -668,6 +785,64 @@
             } else {
                 mrLine.hidden = true;
             }
+        }
+
+        function attachmentPreviewModal(attachment) {
+            const wrap = el("div");
+            wrap.append(el("h2", null, attachment.fileName ?? "Вложение"));
+
+            const meta = el("p", "muted",
+                `${attachment.type} · ${attachment.uploader.fullName}`
+                + ` · ${formatDateTime(attachment.uploadedAt)}`
+                + (formatSize(attachment.sizeBytes) ? ` · ${formatSize(attachment.sizeBytes)}` : ""));
+            wrap.append(meta);
+
+            const alertLine = el("div", "alert");
+            alertLine.hidden = true;
+            wrap.append(alertLine);
+
+            if (isImageType(attachment.contentType)) {
+                const img = el("img", "attachment-full");
+                img.src = attachmentRef(attachment);
+                img.alt = attachment.fileName ?? "";
+                img.addEventListener("error", () => {
+                    alertLine.textContent = "Не удалось загрузить изображение";
+                    alertLine.hidden = false;
+                });
+                wrap.append(img);
+            } else {
+                const note = el("p", "muted", "Предпросмотр недоступен — файл можно открыть по ссылке.");
+                wrap.append(note);
+            }
+
+            const actions = el("p", "modal-actions");
+            const openBtn = el("a", "btn btn-primary", "Открыть оригинал");
+            openBtn.href = attachmentRef(attachment);
+            openBtn.target = "_blank";
+            openBtn.rel = "noopener";
+            const closeBtn = el("button", "btn", "Закрыть");
+            closeBtn.type = "button";
+            closeBtn.addEventListener("click", closeModal);
+            actions.append(openBtn, closeBtn);
+            wrap.append(actions);
+
+            const others = (ticket.attachments ?? []).filter((a) => a.id !== attachment.id);
+            if (others.length > 0) {
+                const listBlock = el("div");
+                listBlock.append(el("h3", null, "Другие вложения тикета"));
+                for (const other of others) {
+                    const row = el("p", null);
+                    const link = el("a", "attachment-link", other.isUploadedFile ? (other.fileName ?? "файл") : fileOf(other.url));
+                    link.href = attachmentRef(other);
+                    link.target = "_blank";
+                    link.rel = "noopener";
+                    row.append(el("span", "attachment-kind", other.type), el("span", null, " · "), link);
+                    listBlock.append(row);
+                }
+                wrap.append(listBlock);
+            }
+
+            openModal(wrap);
         }
 
         function startReply(c) {
@@ -725,8 +900,6 @@
             card.append(head);
             const body = el("div", "comment-body");
             body.append(el("p", "comment-text pre-wrap", c.text));
-            // Свой комментарий удаляет автор; чужие — менеджер и администратор
-            // (73_r25c1 … 78_r26c3), кроме архивного тикета.
             const mine = c.author.id === ctx.me.id;
             if (ticket.status !== "ARCHIVED" && (mine || canModerateComments())) {
                 body.append(deleteButton(c));
@@ -816,6 +989,35 @@
 
         document.getElementById("replyCancel").addEventListener("click", cancelReply);
 
+        const attachBtn = document.getElementById("attachBtn");
+        const attachInput = document.getElementById("attachInput");
+        attachBtn.addEventListener("click", () => attachInput.click());
+        attachInput.addEventListener("change", async () => {
+            const files = [...attachInput.files];
+            attachInput.value = "";
+            if (files.length === 0) return;
+            alertEl.hidden = true;
+            attachBtn.disabled = true;
+            try {
+                for (const file of files) {
+                    const body = new FormData();
+                    body.append("file", file, file.name);
+                    const res = await fetch("/api/files", { method: "POST", body, credentials: "same-origin" });
+                    const data = await res.json().catch(() => null);
+                    if (!res.ok) throw new ApiError(res.status, data?.error ?? `Ошибка ${res.status}`);
+                    await api(`/tickets/${ticketId}/attachments/upload`, {
+                        method: "POST",
+                        body: { attachmentId: data.attachment.id },
+                    });
+                }
+                await reload();
+            } catch (e) {
+                showError(alertEl, e instanceof ApiError ? e.message : "Не удалось загрузить файл");
+            } finally {
+                attachBtn.disabled = false;
+            }
+        });
+
         if (!ticketId) {
             location.replace("/projects.html");
         } else {
@@ -854,6 +1056,7 @@
                 document.getElementById("crumbProject").href = `/project.html?id=${project.id}`;
                 document.getElementById("crumbTicket").textContent = ticket.id.slice(0, 8).toUpperCase();
                 document.getElementById("notifLink").href = "/notifications.html";
+                attachBtn.hidden = ticket.status === "ARCHIVED";
 
                 try {
                     ticketsForSidebar = await loadTickets(project.id);

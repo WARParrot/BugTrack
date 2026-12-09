@@ -17,6 +17,13 @@ public sealed record AssignTicketRequest
     [Required] public Guid? UserId { get; init; }
 }
 
+public sealed record UpdateTicketRequest
+{
+    [Required, StringLength(200)] public string Title { get; init; } = "";
+    [Required, StringLength(10000)] public string Description { get; init; } = "";
+    [StringLength(10000)] public string StepsToReproduce { get; init; } = "";
+}
+
 public sealed record ReasonRequest
 {
     [Required, StringLength(2000)] public string Reason { get; init; } = "";
@@ -52,4 +59,9 @@ public sealed record AddAttachmentRequest
 {
     [Required] public AttachmentType? Type { get; init; }
     [Required, StringLength(2048)] public string Url { get; init; } = "";
+}
+
+public sealed record AttachUploadRequest
+{
+    [Required] public Guid? AttachmentId { get; init; }
 }

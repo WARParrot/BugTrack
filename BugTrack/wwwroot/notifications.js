@@ -1,5 +1,3 @@
-// Страница «Уведомления»: непрочитанные с аватарами и статусом тикета,
-// прочитанные — списком «Последние события» (макеты 10_r04c1 и 25_r09c1).
 
 import { api, ApiError, initials, requireUser, showError } from "/app.js";
 
@@ -85,6 +83,49 @@ function statusChip(notification) {
     return el("span", `badge status-chip s-${status}`, STATUS_LABELS[status] ?? status);
 }
 
+function deleteButton(notification) {
+    const btn = el("button", "btn notif-delete", "Удалить");
+    btn.title = "Удалить уведомление";
+    btn.addEventListener("click", async () => {
+        btn.disabled = true;
+        try {
+            await api(`/notifications/${notification.id}`, { method: "DELETE" });
+            rowOf(btn)?.remove();
+            updateCounters();
+        } catch (e) {
+            showError(alertEl, e instanceof ApiError ? e.message : "Не удалось удалить уведомление");
+            btn.disabled = false;
+        }
+    });
+    return btn;
+}
+
+function rowOf(node) {
+    return node.closest("article, .event-row");
+}
+
+function updateCounters() {
+    const unreadLeft = groupedListRows.querySelectorAll(".notif-row").length;
+    const readLeft = readRows.querySelectorAll(".event-row").length;
+
+    if (unreadLeft === 0) {
+        groupedList.hidden = true;
+        if (readLeft === 0) {
+            subtitleEl.textContent = "Уведомлений нет.";
+            emptyCard.hidden = false;
+            titleEl.textContent = "Уведомления";
+        } else {
+            subtitleEl.textContent = "Непрочитанных уведомлений нет.";
+            titleEl.textContent = "Уведомления · всё прочитано";
+            readSection.hidden = false;
+        }
+        return;
+    }
+    subtitleEl.textContent = `${unreadLeft} ${unreadWord(unreadLeft)}`;
+    titleEl.textContent = "Уведомления";
+    dayHeading.textContent = dayLabel(new Date());
+}
+
 function unreadRow(notification) {
     const row = el("article", "notif-row unread");
 
@@ -103,6 +144,7 @@ function unreadRow(notification) {
     const chip = statusChip(notification);
     if (chip) side.append(chip);
     side.append(openButton(notification));
+    side.append(deleteButton(notification));
     row.append(side);
     return row;
 }
@@ -114,7 +156,7 @@ function readRow(notification) {
         el("span", null, notification.message),
         el("span", "event-time", ` · ${timeLabel(notification.createdAt)}`),
     );
-    row.append(text, openButton(notification));
+    row.append(text, openButton(notification), deleteButton(notification));
     return row;
 }
 

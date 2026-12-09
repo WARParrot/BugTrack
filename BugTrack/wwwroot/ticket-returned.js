@@ -1,6 +1,3 @@
-// Страница «Тикет возвращён на доработку» (макет 53_r18c2): подтверждение после
-// модального окна возврата. Причина берётся из последнего события REOPENED.
-// URL: /ticket-returned.html?id=<проект>&ticket=<тикет>.
 
 import { api, ApiError, initProjectPage, showError } from "/app.js";
 import { loadTickets, renderQueueSidebar } from "/queue-sidebar.js";

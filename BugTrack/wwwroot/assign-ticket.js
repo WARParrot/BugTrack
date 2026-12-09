@@ -1,6 +1,3 @@
-// Назначение исполнителя тикета (макеты 21_r07c3, 27_r09c3 и 45_r15c3).
-// pick-developer.html   — список разработчиков проекта;
-// assign-ticket.html    — подтверждение назначения выбранного разработчика.
 
 import { api, ApiError, initProjectPage, showError } from "/app.js";
 import { loadTickets, renderQueueSidebar } from "/queue-sidebar.js";
@@ -25,7 +22,6 @@ initProjectPage().then(async (ctx) => {
     try {
         renderQueueSidebar(document.getElementById("sidebar"), await loadTickets(project.id), project.id, me, ticketId);
     } catch {
-        // боковая панель второстепенна
     }
 
     if (document.getElementById("devList")) {

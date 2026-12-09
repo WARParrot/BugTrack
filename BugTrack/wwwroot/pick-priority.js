@@ -1,5 +1,4 @@
-// Выбор приоритета тикета (макет 61_r21c1). URL:
-// /pick-priority.html?id=<проект>&ticket=<тикет>. Приоритет меняет менеджер.
+
 
 import { api, ApiError, initProjectPage, showError } from "/app.js";
 import { loadTickets, renderQueueSidebar } from "/queue-sidebar.js";
@@ -28,7 +27,6 @@ initProjectPage().then(async (ctx) => {
     try {
         renderQueueSidebar(document.getElementById("sidebar"), await loadTickets(project.id), project.id, me, ticketId);
     } catch {
-        // боковая панель второстепенна
     }
 
     try {

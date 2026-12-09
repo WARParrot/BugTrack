@@ -1,6 +1,3 @@
-// Подтверждение назначения участника (макеты 44_r15c2 / 45_r15c3 / 46_r16c1).
-// Параметры: ?id=<projectId>&userId=<userId>&role=<ROLE>&name=<имя>.
-// «Подтвердить назначение» добавляет участника в проект с выбранной ролью.
 
 import { api, ApiError, ROLE_LABELS, initials, initProjectPage, showError } from "/app.js";
 

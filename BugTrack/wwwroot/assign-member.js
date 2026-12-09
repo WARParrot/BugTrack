@@ -1,7 +1,3 @@
-// Назначение роли участнику проекта (макеты 34_r12c1 / 35_r12c2 / 36_r12c3 / 74_r25c2).
-// Роль передаётся в URL: ?id=<projectId>&role=PROJECT_MANAGER|DEVELOPER|TESTER.
-// После выбора участника — переход на страницу подтверждения (44/45/46),
-// а после подтверждения — на экран успеха (75_r25c3).
 
 import { api, ApiError, ROLE_LABELS, initials, initProjectPage, showError } from "/app.js";
 import { isActive, loadTickets, renderQueueSidebar } from "/queue-sidebar.js";
@@ -36,7 +32,6 @@ if (ctx) {
     try {
         renderQueueSidebar(document.getElementById("sidebar"), await loadTickets(project.id), project.id, me);
     } catch {
-        // боковая панель не критична для страницы
     }
 
     try {

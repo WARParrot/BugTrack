@@ -1,6 +1,3 @@
-// Выбор участника для добавления в проект (макет 31_r11c1).
-// ?id=<projectId> → список всех пользователей, кроме уже состоящих в проекте.
-// Выбранный пользователь → страница выбора роли (30_r10c3).
 
 import { api, ApiError, initials, initProjectPage, showError } from "/app.js";
 import { isActive, loadTickets, renderQueueSidebar } from "/queue-sidebar.js";
@@ -27,7 +24,6 @@ if (ctx) {
         try {
             renderQueueSidebar(document.getElementById("sidebar"), await loadTickets(project.id), project.id, me);
         } catch {
-            // боковая панель не критична
         }
 
         try {

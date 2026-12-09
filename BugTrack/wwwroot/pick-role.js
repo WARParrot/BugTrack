@@ -1,5 +1,3 @@
-// Выбор роли для нового участника (макет 30_r10c3).
-// ?id=<projectId>&userId=<userId>&name=<имя> → «Применить выбор» → подтверждение (22_r08c1).
 
 import { ApiError, ROLE_LABELS, initials, initProjectPage, showError } from "/app.js";
 import { isActive, loadTickets, renderQueueSidebar } from "/queue-sidebar.js";
@@ -27,7 +25,6 @@ if (ctx) {
         try {
             renderQueueSidebar(document.getElementById("sidebar"), await loadTickets(project.id), project.id, me);
         } catch {
-            // боковая панель не критична
         }
 
     let selectedRole = ROLES[0];
@@ -68,7 +65,6 @@ if (ctx) {
         roleList.append(row);
     }
 
-    // Первая строка выбрана сразу — кнопка «Применить выбор» на ней, как в макете.
     rows[0].classList.add("selected");
     const initialBtn = document.createElement("button");
     initialBtn.type = "button";

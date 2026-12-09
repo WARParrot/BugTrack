@@ -36,7 +36,7 @@
                     <p class="muted" id="pageHint"></p>
                 </div>
                 <div class="form-head-actions">
-                    <a class="btn" id="cancelBtn" href="/queue.html">Отмена</a>
+                    <a class="btn" id="cancelBtn" hidden>Отмена</a>
                     <button type="submit" form="mrForm" class="btn btn-primary" id="saveBtn">Сохранить MR</button>
                 </div>
             </div>
@@ -83,9 +83,11 @@
             }
 
             const queueUrl = `/queue.html?id=${project.id}`;
-            const backToTicket = `/ticket.html?id=${ticketId}`;
+            const backToTicket = ticketId ? `/ticket.html?id=${ticketId}` : queueUrl;
             document.getElementById("backLink").href = queueUrl;
-            document.getElementById("cancelBtn").href = backToTicket;
+            const cancelBtn = document.getElementById("cancelBtn");
+            cancelBtn.href = backToTicket;
+            cancelBtn.hidden = false;
 
             try {
                 renderQueueSidebar(document.getElementById("sidebar"), await loadTickets(project.id), project.id, me, ticketId);

@@ -22,4 +22,6 @@ public interface INotificationService
     Task<IReadOnlyList<NotificationDto>> ListAsync(Guid userId, bool unreadOnly = false, CancellationToken ct = default);
 
     Task MarkAsReadAsync(Guid notificationId, Guid userId, CancellationToken ct = default);
+
+    Task DeleteAsync(Guid notificationId, Guid userId, CancellationToken ct = default);
 }

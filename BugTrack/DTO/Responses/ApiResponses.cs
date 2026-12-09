@@ -22,6 +22,8 @@ public sealed record CommentResponse(CommentDto Comment);
 
 public sealed record AttachmentResponse(AttachmentDto Attachment);
 
+public sealed record FileUploadResponse(AttachmentDto Attachment);
+
 public sealed record ReleaseResponse(ReleaseDto Release);
 
 public sealed record ReleasesResponse(IReadOnlyList<ReleaseDto> Releases);

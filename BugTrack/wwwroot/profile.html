@@ -26,11 +26,17 @@
                 <p id="name" hidden></p>
                 <p id="email" hidden></p>
             </div>
+
+            <p class="profile-actions">
+                <button type="button" class="btn btn-danger" id="logoutBtn">Выйти</button>
+            </p>
         </main>
     </div>
 
     <script type="module">
-        import { requireUser } from "/app.js";
+        import { requireUser, logout } from "/app.js";
+
+        document.getElementById("logoutBtn").addEventListener("click", () => logout());
 
         const me = await requireUser();
         if (me) {

@@ -1,6 +1,3 @@
-// Страница «Тикет создан» (макет 33_r11c3): подтверждение после формы нового
-// тикета. URL: /ticket-created.html?id=<проект>&ticket=<тикет>; ?id нужен для
-// initProjectPage (проверка доступа и шапка проекта).
 
 import { api, ApiError, initProjectPage, showError } from "/app.js";
 import { loadTickets, renderQueueSidebar } from "/queue-sidebar.js";

@@ -1,5 +1,7 @@
 using BugTrack.Data;
 using BugTrack.Infrastructure;
+using BugTrack.Models;
+using BugTrack.DTO.Responses;
 using Microsoft.AspNetCore.DataProtection;
 using AuthService = BugTrack.Services.Interfaces.IAuthenticationService;
 
@@ -10,7 +12,10 @@ var production = builder.Environment.IsProduction();
 if (production && (string.IsNullOrWhiteSpace(config["Admin:Email"]) || string.IsNullOrWhiteSpace(config["Admin:Password"])))
     throw new InvalidOperationException("Admin:Email и Admin:Password обязательны в production");
 
-builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 64 * 1024);
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = FileRules.MaxSizeBytes + 64 * 1024;
+});
 
 builder.Services.AddDataAccess(config);
 builder.Services.AddBugTrackServices();
@@ -42,6 +47,19 @@ await using (var scope = app.Services.CreateAsyncScope())
 
 app.UseExceptionHandler(_ => { });
 if (allowedOrigins.Length > 0) app.UseCors();
+
+app.Use(async (context, next) =>
+{
+    if (context.Request.ContentLength > FileRules.MaxSizeBytes + 64 * 1024)
+    {
+        context.Response.StatusCode = StatusCodes.Status413RequestEntityTooLarge;
+        await context.Response.WriteAsJsonAsync(
+            new ErrorResponse($"Файл больше {FileRules.MaxSizeBytes / (1024 * 1024)} МБ"));
+        return;
+    }
+    await next();
+});
+
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseAuthentication();

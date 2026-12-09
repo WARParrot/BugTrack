@@ -37,9 +37,25 @@ public sealed class TicketsController : ApiControllerBase
     public async Task<ActionResult<TicketResponse>> Assign(Guid id, AssignTicketRequest request, CancellationToken ct) =>
         new TicketResponse(await _tickets.AssignTicketAsync(id, CurrentUserId, request.UserId!.Value, ct));
 
+    // «Снять назначение разработчика на тикет» (диаграмма use cases).
+    [HttpPost("tickets/{id}/unassign")]
+    public async Task<ActionResult<TicketResponse>> Unassign(Guid id, ReasonRequest request, CancellationToken ct) =>
+        new TicketResponse(await _tickets.UnassignTicketAsync(id, CurrentUserId, request.Reason, ct));
+
+    // «Обновить данные тикета» (BugFixActivity: тестировщик решил обновить данные тикета).
+    [HttpPut("tickets/{id}")]
+    public async Task<ActionResult<TicketResponse>> UpdateDetails(Guid id, UpdateTicketRequest request, CancellationToken ct) =>
+        new TicketResponse(await _tickets.UpdateTicketAsync(
+            id, CurrentUserId, request.Title, request.Description, request.StepsToReproduce, ct));
+
     [HttpPost("tickets/{id}/take")]
     public async Task<ActionResult<TicketResponse>> Take(Guid id, CancellationToken ct) =>
         new TicketResponse(await _tickets.TakeOnAsync(id, CurrentUserId, ct));
+
+    // Самостоятельный захват нераспределённого тикета разработчиком.
+    [HttpPost("tickets/{id}/claim")]
+    public async Task<ActionResult<TicketResponse>> Claim(Guid id, CancellationToken ct) =>
+        new TicketResponse(await _tickets.ClaimTicketAsync(id, CurrentUserId, ct));
 
     [HttpPost("tickets/{id}/decline")]
     public async Task<ActionResult<TicketResponse>> Decline(Guid id, ReasonRequest request, CancellationToken ct) =>
@@ -60,6 +76,11 @@ public sealed class TicketsController : ApiControllerBase
     [HttpPost("tickets/{id}/reopen")]
     public async Task<ActionResult<TicketResponse>> Reopen(Guid id, ReasonRequest request, CancellationToken ct) =>
         new TicketResponse(await _tickets.RequestReworkAsync(id, CurrentUserId, request.Reason, ct));
+
+    // «Запросить изменения в MR» (use cases, extend «Открыть тикет на проверке»).
+    [HttpPost("tickets/{id}/mr-changes")]
+    public async Task<ActionResult<TicketResponse>> RequestMrChanges(Guid id, ReasonRequest request, CancellationToken ct) =>
+        new TicketResponse(await _tickets.RequestMrChangesAsync(id, CurrentUserId, request.Reason, ct));
 
     [HttpPost("tickets/{id}/archive")]
     public async Task<ActionResult<TicketResponse>> Archive(Guid id, CancellationToken ct) =>
@@ -110,6 +131,14 @@ public sealed class TicketsController : ApiControllerBase
     public async Task<ActionResult<AttachmentResponse>> AddAttachment(Guid id, AddAttachmentRequest request, CancellationToken ct)
     {
         var attachment = await _tickets.AddAttachmentAsync(id, CurrentUserId, request.Type!.Value, request.Url, ct);
+        return StatusCode(StatusCodes.Status201Created, new AttachmentResponse(attachment));
+    }
+
+    // Прикрепить ранее загруженный файл (POST /api/files) к тикету.
+    [HttpPost("tickets/{id}/attachments/upload")]
+    public async Task<ActionResult<AttachmentResponse>> AttachUploaded(Guid id, AttachUploadRequest request, CancellationToken ct)
+    {
+        var attachment = await _tickets.AttachUploadAsync(id, CurrentUserId, request.AttachmentId!.Value, ct);
         return StatusCode(StatusCodes.Status201Created, new AttachmentResponse(attachment));
     }
 }

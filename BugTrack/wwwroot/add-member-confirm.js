@@ -1,6 +1,3 @@
-// Подтверждение добавления участника (макет 22_r08c1).
-// ?id=<projectId>&userId=<userId>&role=<ROLE>&name=<имя>
-// «Добавить участника» → POST /members/by-id → участники с баннером успеха (38_r13c2).
 
 import { api, ApiError, ROLE_LABELS, initials, initProjectPage, showError } from "/app.js";
 import { isActive, loadTickets, renderQueueSidebar } from "/queue-sidebar.js";
@@ -39,7 +36,7 @@ if (ctx) {
     try {
         renderQueueSidebar(document.getElementById("sidebar"), await loadTickets(project.id), project.id, me);
     } catch {
-        // боковая панель не критична
+        
     }
 
     confirmBtn.addEventListener("click", async () => {

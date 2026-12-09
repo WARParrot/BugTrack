@@ -1,6 +1,3 @@
-// Выбор релиза для тикета (макет 43_r15c1). URL:
-// /pick-release.html?id=<проект>&ticket=<тикет>. Релиз закрепляют менеджер или
-// проверяющий тестировщик; список берётся из /api/releases.
 
 import { api, ApiError, initProjectPage, showError } from "/app.js";
 import { loadTickets, renderQueueSidebar } from "/queue-sidebar.js";
@@ -22,7 +19,6 @@ initProjectPage().then(async (ctx) => {
     try {
         renderQueueSidebar(document.getElementById("sidebar"), await loadTickets(project.id), project.id, me, ticketId);
     } catch {
-        // боковая панель второстепенна
     }
 
     try {
@@ -53,15 +49,44 @@ initProjectPage().then(async (ctx) => {
         if (rows.length === 0) {
             document.getElementById("pageHint").textContent +=
                 " · доступных релизов пока нет";
-            return;
         }
 
         list.replaceChildren(...rows);
         list.hidden = false;
+
+        const me = await api("/auth/me");
+        if (me.user.isAdmin) {
+            bindNewReleaseForm();
+            document.getElementById("newReleaseCard").hidden = false;
+        }
     } catch (e) {
         showError(alertEl, e instanceof ApiError ? e.message : "Не удалось загрузить релизы");
     }
 });
+
+function bindNewReleaseForm() {
+    const form = document.getElementById("newReleaseForm");
+    form.querySelector("input[name=releasedAt]").value = new Date().toISOString().slice(0, 10);
+
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const alertEl2 = form.querySelector(".alert");
+        const button = form.querySelector("button[type=submit]");
+        alertEl2.hidden = true;
+        button.disabled = true;
+        try {
+            const data = Object.fromEntries(new FormData(form));
+            await api("/releases", {
+                method: "POST",
+                body: { version: data.version.trim(), releasedAt: data.releasedAt },
+            });
+            location.reload();
+        } catch (e) {
+            showError(alertEl2, e instanceof ApiError ? e.message : "Не удалось зарегистрировать релиз");
+            button.disabled = false;
+        }
+    });
+}
 
 function releaseRow(release, ticket, customLabel) {
     const row = document.createElement("div");

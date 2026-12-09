@@ -36,6 +36,27 @@
             <div class="alert" role="alert" hidden id="alert"></div>
 
             <section class="card assign-card" id="releaseList" hidden></section>
+
+            <!-- «Зарегистрировать релиз» (диаграмма use cases, extend «Получить список релизов») -->
+            <section class="card assign-card" id="newReleaseCard" hidden>
+                <h2>Зарегистрировать релиз</h2>
+                <p class="muted">Версия появится в списке — её сможет закрепить менеджер или тестировщик.</p>
+                <form id="newReleaseForm">
+                    <div class="alert" role="alert" hidden></div>
+                    <div class="release-create-row">
+                        <div>
+                            <label for="releaseVersion">Версия *</label>
+                            <input id="releaseVersion" name="version" required maxlength="100"
+                                   placeholder="1.2.0">
+                        </div>
+                        <div>
+                            <label for="releaseDate">Дата релиза *</label>
+                            <input id="releaseDate" name="releasedAt" type="date" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Зарегистрировать</button>
+                    </div>
+                </form>
+            </section>
         </main>
     </div>
 

@@ -14,6 +14,8 @@ public sealed class TicketService : ITicketService
     private readonly IReleaseRepository _releases;
     private readonly INotificationService _notifications;
     private readonly INotificationRepository _notificationRepo;
+    private readonly IAttachmentRepository _attachments;
+    private readonly IFileStorage _files;
 
     private readonly IProjectRepository _projects;
     private readonly IUserRepository _users;
@@ -25,6 +27,8 @@ public sealed class TicketService : ITicketService
         IReleaseRepository releases,
         INotificationService notifications,
         INotificationRepository notificationRepo,
+        IAttachmentRepository attachments,
+        IFileStorage files,
         IProjectRepository projects,
         IUserRepository users,
         ITransactions transactions)
@@ -34,6 +38,8 @@ public sealed class TicketService : ITicketService
         _releases = releases;
         _notifications = notifications;
         _notificationRepo = notificationRepo;
+        _attachments = attachments;
+        _files = files;
         _projects = projects;
         _users = users;
         _transactions = transactions;
@@ -86,11 +92,37 @@ public sealed class TicketService : ITicketService
         return await PersistTransitionAsync(ticket, manager, TicketEventType.ASSIGNED, developer.FullName, ct, developer.Id);
     }
 
+    public async Task<TicketDto> UnassignTicketAsync(Guid ticketId, Guid managerId, string reason, CancellationToken ct = default)
+    {
+        var (ticket, manager) = await LoadAsync(ticketId, managerId, ct);
+        var formerAssignee = ticket.Assignee;
+        ticket.Unassign(manager, reason);
+        return await PersistTransitionAsync(
+            ticket, manager, TicketEventType.UNASSIGNED, reason.Trim(), ct, formerAssignee?.Id);
+    }
+
+    public async Task<TicketDto> UpdateTicketAsync(
+        Guid ticketId, Guid actorId, string title, string description, string stepsToReproduce,
+        CancellationToken ct = default)
+    {
+        var (ticket, actor) = await LoadAsync(ticketId, actorId, ct);
+        ticket.UpdateDetails(actor, title, description, stepsToReproduce ?? "");
+        return await PersistTransitionAsync(ticket, actor, TicketEventType.UPDATED, null, ct);
+    }
+
     public async Task<TicketDto> TakeOnAsync(Guid ticketId, Guid developerId, CancellationToken ct = default)
     {
         var (ticket, developer) = await LoadAsync(ticketId, developerId, ct);
         ticket.TakeOn(developer);
         return await PersistTransitionAsync(ticket, developer, TicketEventType.TAKEN, null, ct);
+    }
+
+    public async Task<TicketDto> ClaimTicketAsync(Guid ticketId, Guid developerId, CancellationToken ct = default)
+    {
+        var (ticket, developer) = await LoadAsync(ticketId, developerId, ct);
+        ticket.Claim(developer);
+        return await PersistTransitionAsync(
+            ticket, developer, TicketEventType.CLAIMED, developer.FullName, ct, developer.Id);
     }
 
     public async Task<TicketDto> DeclineTicketAsync(Guid ticketId, Guid developerId, string reason, CancellationToken ct = default)
@@ -128,6 +160,13 @@ public sealed class TicketService : ITicketService
         return await PersistTransitionAsync(ticket, tester, TicketEventType.REOPENED, reason.Trim(), ct);
     }
 
+    public async Task<TicketDto> RequestMrChangesAsync(Guid ticketId, Guid testerId, string reason, CancellationToken ct = default)
+    {
+        var (ticket, tester) = await LoadAsync(ticketId, testerId, ct);
+        ticket.RequestMrChanges(tester, reason);
+        return await PersistTransitionAsync(ticket, tester, TicketEventType.MR_CHANGES_REQUESTED, reason.Trim(), ct);
+    }
+
     public async Task<TicketDto> ArchiveAsync(Guid ticketId, Guid managerId, CancellationToken ct = default)
     {
         var (ticket, manager) = await LoadAsync(ticketId, managerId, ct);
@@ -155,6 +194,11 @@ public sealed class TicketService : ITicketService
             DomainErrorKind.Conflict);
 
         var events = await _events.FindByTicketAsync(ticket, ct);
+        var uploadedKeys = ticket.Attachments
+            .Where(a => a.StorageKey is not null)
+            .Select(a => a.StorageKey!)
+            .ToList();
+
         await _transactions.RunAsync(async () =>
         {
             foreach (var notification in await _notificationRepo.FindByTicketAsync(ticket, ct))
@@ -163,6 +207,12 @@ public sealed class TicketService : ITicketService
                 await _events.DeleteAsync(e, ct);
             await _tickets.DeleteAsync(ticket, ct);
         }, ct);
+
+        foreach (var key in uploadedKeys)
+        {
+            try { await _files.DeleteAsync(key, ct); }
+            catch {}
+        }
     }
 
     public async Task<TicketDto> SetDeadlineAsync(Guid ticketId, Guid actorId, DateTimeOffset deadline, CancellationToken ct = default)
@@ -212,6 +262,63 @@ public sealed class TicketService : ITicketService
         return attachment.ToDto();
     }
 
+    public async Task<AttachmentDto> RegisterUploadAsync(
+        Guid uploaderId, string storageKey, string fileName, string contentType, long sizeBytes,
+        CancellationToken ct = default)
+    {
+        var uploader = await RequireUserAsync(uploaderId, ct);
+        Guard.Ensure(FileRules.IsValidStorageKey(storageKey), "Некорректный ключ файла");
+        Guard.Ensure(
+            FileRules.IsKnownContentType(contentType),
+            "Неподдерживаемый тип содержимого");
+        var type = contentType.StartsWith("image/") ? AttachmentType.SCREENSHOT
+            : contentType == FileRules.TextPlain ? AttachmentType.LOG
+            : AttachmentType.DOCUMENT;
+        var attachment = Attachment.CreateUploaded(
+            uploader, type, storageKey, fileName, contentType, sizeBytes);
+        await _attachments.SaveAsync(attachment, ct);
+        return attachment.ToDto();
+    }
+
+    public async Task<AttachmentDto> AttachUploadAsync(
+        Guid ticketId, Guid actorId, Guid attachmentId, CancellationToken ct = default)
+    {
+        var (ticket, actor) = await LoadAsync(ticketId, actorId, ct);
+        var (foundUpload, uploadedTicketId, _) = await _tickets.FindAttachmentAsync(attachmentId, ct);
+        var uploaded = Guard.Found(foundUpload, "Загрузка не найдена");
+        Guard.Ensure(uploadedTicketId is null, "Файл уже прикреплён к тикету", DomainErrorKind.Conflict);
+        Guard.Ensure(
+            uploaded.UploadedBy.Id == actor.Id,
+            "Прикреплять можно только свои загрузки",
+            DomainErrorKind.Forbidden);
+        ticket.AddUploadedAttachment(uploaded);
+        await _tickets.SaveAsync(ticket, ct);
+        return uploaded.ToDto();
+    }
+
+    public async Task<Attachment> FindAttachmentAsync(Guid attachmentId, Guid actorId, CancellationToken ct = default)
+    {
+        var actor = await RequireUserAsync(actorId, ct);
+        var (foundAttachment, _, foundTicket) = await _tickets.FindAttachmentAsync(attachmentId, ct);
+        var attachment = Guard.Found(foundAttachment, "Вложение не найдено");
+
+        if (attachment.TicketId is null)
+        {
+            Guard.Ensure(
+                attachment.UploadedBy.Id == actor.Id,
+                "Файл доступен только загрузившему",
+                DomainErrorKind.Forbidden);
+            return attachment;
+        }
+
+        var ticket = Guard.Found(foundTicket, "Тикет вложения не найден");
+        Guard.Ensure(
+            ticket.Project.Members.Any(m => m.User.Id == actor.Id),
+            "Нет доступа к тикету",
+            DomainErrorKind.Forbidden);
+        return attachment;
+    }
+
     public async Task RemoveCommentAsync(Guid ticketId, Guid actorId, Guid commentId, CancellationToken ct = default)
     {
         var (ticket, actor) = await LoadAsync(ticketId, actorId, ct);
@@ -241,9 +348,17 @@ public sealed class TicketService : ITicketService
             TicketEventType.ASSIGNED => recipient.Id == targetUserId
                 ? $"Вас назначили исполнителем тикета {code}"
                 : $"Назначен исполнитель тикета {code}",
+            TicketEventType.CLAIMED => recipient.Id == targetUserId
+                ? $"Вы взяли тикет {code} себе"
+                : $"Тикет {code} взят исполнителем из очереди",
+            TicketEventType.UNASSIGNED => recipient.Id == targetUserId
+                ? $"Вас сняли с тикета {code}"
+                : $"Исполнитель снят с тикета {code}",
+            TicketEventType.UPDATED => $"Обновлены данные тикета {code}",
             TicketEventType.TAKEN => $"Тикет {code} взят в работу",
             TicketEventType.DECLINED => $"Тикет {code} отклонён исполнителем",
             TicketEventType.FIX_SUBMITTED => $"Тикет {code} отправлен на проверку",
+            TicketEventType.MR_CHANGES_REQUESTED => $"Запрошены изменения в MR тикета {code}",
             TicketEventType.REVIEW_STARTED => $"Начата проверка тикета {code}",
             TicketEventType.REOPENED => $"Тикет {code} возвращён на доработку",
             TicketEventType.CLOSED => $"Тикет {code} закрыт",

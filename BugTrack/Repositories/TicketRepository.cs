@@ -44,4 +44,18 @@ public sealed class TicketRepository : EfRepository<Ticket>, ITicketRepository
             .MaxAsync(t => (int?)t.Number, ct);
         return (max ?? 0) + 1;
     }
+
+    public async Task<(Attachment? Attachment, Guid? TicketId, Ticket? Ticket)> FindAttachmentAsync(
+        Guid attachmentId, CancellationToken ct = default)
+    {
+        var attachment = await Db.Set<Attachment>()
+            .Include(a => a.UploadedBy)
+            .FirstOrDefaultAsync(a => a.Id == attachmentId, ct);
+        if (attachment is null) return (null, null, null);
+
+        var ticket = attachment.TicketId is { } id
+            ? await FindByIdAsync(id, ct)
+            : null;
+        return (attachment, attachment.TicketId, ticket);
+    }
 }

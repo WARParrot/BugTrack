@@ -1,5 +1,3 @@
-// Настройки репозитория проекта (макет 62_r21c2).
-// ?id=<projectId> — обязательный параметр; страница доступна менеджеру проекта.
 
 import { api, ApiError, initials, initProjectPage, showError } from "/app.js";
 import { isActive, loadTickets, renderQueueSidebar } from "/queue-sidebar.js";
@@ -57,6 +55,5 @@ if (ctx) {
             await loadTickets(project.id), project.id, me,
         );
     } catch {
-        // боковая панель не критична для страницы
     }
 }

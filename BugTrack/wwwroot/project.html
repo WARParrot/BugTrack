@@ -116,9 +116,6 @@
                 const openCount = tickets.filter((t) => t.status === "OPEN").length;
                 const reviewCount = tickets.filter((t) => t.status === "READY_FOR_REVIEW").length;
 
-                // Рабочий экран роли (макеты 63_r21c3, 64_r22c1 и 65_r22c2):
-                // менеджер — открытый неназначенный тикет, разработчик — его тикет,
-                // тестировщик — тикет на проверке.
                 const ws = document.getElementById("wsEntry");
                 if (role === "PROJECT_MANAGER" || role === "DEVELOPER" || role === "TESTER") {
                     const mine = role === "PROJECT_MANAGER"
@@ -133,7 +130,6 @@
                     }
                 }
 
-                // Рабочее пространство администратора (макет 50_r17c2)
                 if (me.isAdmin) {
                     const ws = document.getElementById("adminWorkspace");
                     document.getElementById("adminCount").textContent =

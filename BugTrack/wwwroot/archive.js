@@ -1,6 +1,3 @@
-// Архив проекта (макет 11_r04c2): закрытые и архивные тикеты со столбцом
-// действий. «Восстановить» видят менеджер и администратор; вкладки фильтруют
-// список, кнопка возвращает тикет в закрытые (POST /tickets/{id}/restore).
 
 import { api, ApiError, initProjectPage, showError } from "/app.js";
 import { loadTickets, renderQueueSidebar } from "/queue-sidebar.js";
@@ -34,7 +31,6 @@ initProjectPage().then(async (ctx) => {
             project.id, me,
         );
     } catch {
-        // боковая панель второстепенна
     }
 
     const params = new URLSearchParams(location.search);
@@ -47,7 +43,6 @@ initProjectPage().then(async (ctx) => {
         ? `Закрытые тикеты · ${project.name}`
         : `Архив · ${project.name}`;
 
-    // Восстановление видят менеджер проекта и администратор.
     const canRestore = role === "PROJECT_MANAGER" || me.isAdmin;
 
     try {

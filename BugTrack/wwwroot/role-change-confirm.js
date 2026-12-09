@@ -1,6 +1,3 @@
-// Подтверждение смены роли участника (макет 39_r13c3).
-// ?id=<projectId>&userId=<userId>&from=<ROLE>&to=<ROLE>&name=<имя>
-// «Подтвердить роль» → PATCH /members/{userId} → участники с баннером успеха (40_r14c1).
 
 import { api, ApiError, ROLE_LABELS, initials, initProjectPage, showError } from "/app.js";
 import { isActive, loadTickets, renderQueueSidebar } from "/queue-sidebar.js";
@@ -43,7 +40,6 @@ if (ctx) {
     try {
         renderQueueSidebar(document.getElementById("sidebar"), await loadTickets(project.id), project.id, me);
     } catch {
-        // боковая панель не критична
     }
 
     confirmBtn.addEventListener("click", async () => {

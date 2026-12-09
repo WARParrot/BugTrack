@@ -132,10 +132,12 @@ select:disabled { opacity: 0.6; cursor: default; }
 
 .attachment-list { margin: 0; padding: 0; list-style: none; }
 .attachment-list li { margin: 4px 0; }
-.attachment-item { display: inline-block; margin-right: 16px; }
+.attachment-item { display: flex; align-items: center; gap: 8px; margin-right: 16px; flex-wrap: wrap; }
 .attachment-item a { color: var(--accent); text-decoration: none; }
 .attachment-item a:hover { text-decoration: underline; }
 .attachment-kind { font-weight: 600; }
+.attachment-thumb { width: 56px; height: 40px; object-fit: cover; border: 1px solid var(--border); border-radius: 6px; cursor: zoom-in; background: #f6f7f9; }
+.attachment-full { display: block; max-width: 100%; max-height: 70vh; margin: 12px auto 0; border: 1px solid var(--border); border-radius: 8px; }
 .mr-line { margin: 8px 0 0; }
 .mr-line a { color: var(--accent); text-decoration: none; }
 .mr-line a:hover { text-decoration: underline; }
@@ -202,6 +204,7 @@ th { color: var(--muted); font-weight: 500; }
 .notif-text { margin: 0; overflow-wrap: anywhere; }
 .notif-time { margin: 0; font-size: 12px; color: var(--muted); }
 .notif-side { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; }
+.notif-delete { padding: 4px 12px; font-size: 13px; }
 .read-heading { margin: 0 0 12px; font-size: 16px; }
 .event-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); margin-bottom: 8px; }
 .event-text { margin: 0; }
@@ -289,6 +292,11 @@ th { color: var(--muted); font-weight: 500; }
 .mr-existing a:hover { text-decoration: underline; }
 .mr-page-actions { display: flex; gap: 8px; margin-top: 16px; }
 
+/* Форма «Зарегистрировать релиз» (pick-release.html) */
+.release-create-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 12px; }
+.release-create-row > div { flex: 1 1 160px; }
+.release-create-row label { margin: 0 0 4px; font-size: 13px; }
+
 /* Рабочие экраны ролей (role-workspace.html, макеты 63_r21c3 и 64_r22c1) */
 .ws-role-chip { background: var(--accent); border-color: var(--accent); color: #fff; margin-left: 12px; }
 .ws-card { max-width: 1200px; padding: 24px 28px; }
@@ -308,6 +316,9 @@ th { color: var(--muted); font-weight: 500; }
 .outcome-line { margin: 14px 0 0; color: #15803d; }
 .outcome-line.warn { color: #b45309; }
 .outcome-line pre { margin: 6px 0 0; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; background: #f6f7f9; border: 1px solid var(--border); border-radius: 6px; font: inherit; color: var(--text); }
+
+/* Кнопка прикрепления файлов на странице тикета */
+.attach-upload-line { margin: 8px 0 0; }
 
 /* Удаление тикета (макет 42_r14c3) */
 .modal-danger-title { color: var(--danger); }

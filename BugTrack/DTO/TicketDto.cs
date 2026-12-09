@@ -3,7 +3,16 @@ using BugTrack.Models.Enums;
 
 namespace BugTrack.DTO;
 
-public sealed record AttachmentDto(Guid Id, AttachmentType Type, string Url, UserDto Uploader, DateTime UploadedAt);
+public sealed record AttachmentDto(
+    Guid Id,
+    AttachmentType Type,
+    string? Url,
+    string? FileName,
+    string? ContentType,
+    long? SizeBytes,
+    bool IsUploadedFile,
+    UserDto Uploader,
+    DateTime UploadedAt);
 
 public sealed record CommentDto(
     Guid Id,

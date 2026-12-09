@@ -23,7 +23,7 @@ public static class Mappers
     public static ReleaseDto ToDto(this Release r) => new(r.Id, r.Version, r.ReleasedAt);
 
     public static AttachmentDto ToDto(this Attachment a) =>
-        new(a.Id, a.Type, a.Url, a.UploadedBy.ToDto(), a.UploadedAt);
+        new(a.Id, a.Type, a.Url, a.FileName, a.ContentType, a.SizeBytes, a.IsUploadedFile, a.UploadedBy.ToDto(), a.UploadedAt);
 
     public static CommentDto ToDto(this Comment c) =>
         new(

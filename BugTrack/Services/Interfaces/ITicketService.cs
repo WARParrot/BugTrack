@@ -1,4 +1,5 @@
 using BugTrack.DTO;
+using BugTrack.Models;
 using BugTrack.Models.Enums;
 
 namespace BugTrack.Services.Interfaces;
@@ -17,7 +18,15 @@ public interface ITicketService
 
     Task<TicketDto> AssignTicketAsync(Guid ticketId, Guid managerId, Guid developerId, CancellationToken ct = default);
 
+    Task<TicketDto> UnassignTicketAsync(Guid ticketId, Guid managerId, string reason, CancellationToken ct = default);
+
+    Task<TicketDto> UpdateTicketAsync(
+        Guid ticketId, Guid actorId, string title, string description, string stepsToReproduce,
+        CancellationToken ct = default);
+
     Task<TicketDto> TakeOnAsync(Guid ticketId, Guid developerId, CancellationToken ct = default);
+
+    Task<TicketDto> ClaimTicketAsync(Guid ticketId, Guid developerId, CancellationToken ct = default);
 
     Task<TicketDto> DeclineTicketAsync(Guid ticketId, Guid developerId, string reason, CancellationToken ct = default);
 
@@ -28,6 +37,8 @@ public interface ITicketService
     Task<TicketDto> StartReviewAsync(Guid ticketId, Guid testerId, CancellationToken ct = default);
 
     Task<TicketDto> RequestReworkAsync(Guid ticketId, Guid testerId, string reason, CancellationToken ct = default);
+
+    Task<TicketDto> RequestMrChangesAsync(Guid ticketId, Guid testerId, string reason, CancellationToken ct = default);
 
     Task<TicketDto> ArchiveAsync(Guid ticketId, Guid managerId, CancellationToken ct = default);
 
@@ -48,4 +59,17 @@ public interface ITicketService
     Task<TicketDto> AttachMergeRequestAsync(Guid ticketId, Guid developerId, string url, CancellationToken ct = default);
 
     Task<AttachmentDto> AddAttachmentAsync(Guid ticketId, Guid actorId, AttachmentType type, string url, CancellationToken ct = default);
+
+    // Регистрирует метаданные загруженного файла (байты уже в IFileStorage);
+    // вложение пока не привязано к тикету.
+    Task<AttachmentDto> RegisterUploadAsync(
+        Guid uploaderId, string storageKey, string fileName, string contentType, long sizeBytes,
+        CancellationToken ct = default);
+
+    // Прикрепляет к тикету ранее загруженный файл (владелец загрузки — сам актор).
+    Task<AttachmentDto> AttachUploadAsync(Guid ticketId, Guid actorId, Guid attachmentId, CancellationToken ct = default);
+
+    // Данные вложения с проверкой доступа: до прикрепления файл видит только
+    // загрузивший, после прикрепления — все участники проекта тикета.
+    Task<Attachment> FindAttachmentAsync(Guid attachmentId, Guid actorId, CancellationToken ct = default);
 }

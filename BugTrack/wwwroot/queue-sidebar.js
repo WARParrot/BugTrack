@@ -1,5 +1,3 @@
-// Общий код боковой панели «Очередь»: фильтры и превью активных тикетов.
-// Используется на страницах проекта: project.html, queue.html, participants.html.
 
 import { api } from "/app.js";
 
@@ -8,7 +6,7 @@ const FILTERS = [
     { label: "Ожидают проверки", query: "&status=READY_FOR_REVIEW", count: (t) => t.status === "READY_FOR_REVIEW" },
     { label: "Все активные", query: "", count: (t) => isActive(t) },
     { label: "Пересмотренные", query: "&status=REOPENED", count: (t) => t.status === "REOPENED" },
-    { label: "Исправления", query: "&fixed=1", count: (t) => Boolean(t.mergeRequestUrl), href: "fixes.html" },
+    { label: "Исправления", query: "&status=READY_FOR_REVIEW&fixed=1", count: (t) => t.status === "READY_FOR_REVIEW" && Boolean(t.mergeRequestUrl), href: "fixes.html" },
     { label: "Архив", query: "&status=ARCHIVED", count: (t) => t.status === "ARCHIVED" },
 ];
 

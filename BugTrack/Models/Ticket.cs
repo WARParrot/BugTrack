@@ -74,6 +74,31 @@ public class Ticket : Entity
         Touch();
     }
 
+    public void Claim(User developer)
+    {
+        RequireRole(developer, Role.DEVELOPER);
+        Guard.Ensure(
+            Status == TicketStatus.OPEN,
+            "Захватить можно только нераспределённый тикет",
+            DomainErrorKind.Conflict);
+        Guard.Ensure(Assignee is null, "У тикета уже есть исполнитель", DomainErrorKind.Conflict);
+        Assignee = developer;
+        Touch();
+    }
+
+    public void Unassign(User manager, string reason)
+    {
+        RequireRole(manager, Role.PROJECT_MANAGER);
+        Guard.Text(reason, "Причина снятия", 2000);
+        Guard.Ensure(
+            Status is TicketStatus.OPEN or TicketStatus.REOPENED or TicketStatus.IN_PROGRESS,
+            "Снять исполнителя можно до отправки исправления",
+            DomainErrorKind.Conflict);
+        Guard.Ensure(Assignee is not null, "У тикета нет исполнителя", DomainErrorKind.Conflict);
+        Assignee = null;
+        Touch();
+    }
+
     public void Decline(User developer, string reason)
     {
         RequireAssignedDeveloper(developer);
@@ -193,6 +218,36 @@ public class Ticket : Entity
         Touch();
     }
 
+    public void UpdateDetails(User actor, string title, string description, string stepsToReproduce)
+    {
+        Guard.Ensure(
+            Status is not (TicketStatus.CLOSED or TicketStatus.ARCHIVED),
+            "Данные закрытого или архивного тикета неизменяемы",
+            DomainErrorKind.Conflict);
+        Guard.Ensure(
+            Reporter.Id == actor.Id || CanModerate(actor),
+            "Обновлять данные тикета может автор или менеджер",
+            DomainErrorKind.Forbidden);
+        Title = Guard.Text(title, "Название", 200);
+        Description = Guard.Text(description, "Описание");
+        StepsToReproduce = Guard.Text(stepsToReproduce, "Шаги", 10000, allowEmpty: true);
+        Touch();
+    }
+
+    public void RequestMrChanges(User tester, string reason)
+    {
+        RequireRole(tester, Role.TESTER);
+        Guard.Text(reason, "Комментарий к MR", 2000);
+        Guard.Ensure(
+            Status == TicketStatus.READY_FOR_REVIEW,
+            "Запросить изменения можно для тикета на проверке",
+            DomainErrorKind.Conflict);
+        Guard.Ensure(MergeRequestUrl is not null, "К тикету не прикреплён Merge Request", DomainErrorKind.Conflict);
+        Status = TicketStatus.REOPENED;
+        Reviewer = null;
+        Touch();
+    }
+
     public Comment AddComment(User author, string text)
     {
         RequireNotArchived();
@@ -250,10 +305,20 @@ public class Ticket : Entity
     {
         RequireNotArchived();
         RequireMember(uploader, "Нет доступа к вложениям");
-        var attachment = new Attachment(uploader, type, url);
+        var attachment = Attachment.CreateLink(uploader, type, url);
         _attachments.Add(attachment);
         Touch();
         return attachment;
+    }
+
+    public Attachment AddUploadedAttachment(Attachment uploaded)
+    {
+        RequireNotArchived();
+        Guard.Ensure(uploaded.IsUploadedFile, "Вложение не является загруженным файлом", DomainErrorKind.Validation);
+        uploaded.MarkAttached(Id);
+        _attachments.Add(uploaded);
+        Touch();
+        return uploaded;
     }
 
     private void Touch()

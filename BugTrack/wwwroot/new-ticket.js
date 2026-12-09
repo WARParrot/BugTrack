@@ -1,7 +1,3 @@
-// Форма «Новый тикет» (макеты 09_r03c3 и 56_r19c2): создание тикета тестировщиком
-// или менеджером. Боковая панель «Очереди» рендерится по образцу queue.html.
-// Выбранные файлы вложений показываются списком; сами файлы на сервер пока
-// не отправляются — вложения необязательны.
 
 import { api, ApiError, initProjectPage, showError } from "/app.js";
 import { loadTickets, renderQueueSidebar } from "/queue-sidebar.js";
@@ -15,7 +11,38 @@ const fileInput = document.getElementById("fileInput");
 const attachList = document.getElementById("attachList");
 
 const pickedFiles = [];
+const uploads = [];
 let project = null;
+
+async function uploadFile(file) {
+    const body = new FormData();
+    body.append("file", file, file.name);
+    const res = await fetch("/api/files", { method: "POST", body, credentials: "same-origin" });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new ApiError(res.status, data?.error ?? `Ошибка ${res.status}`);
+    return data.attachment;
+}
+
+async function uploadPicked() {
+    if (pickedFiles.length === 0) return [];
+    uploads.length = 0;
+    const alert = form.querySelector(".alert");
+    for (const file of pickedFiles) {
+        renderFiles();
+        try {
+            const attachment = await uploadFile(file);
+            uploads.push(attachment);
+        } catch (e) {
+            uploads.push({ fileName: file.name, failed: true, error: e instanceof ApiError ? e.message : "Ошибка загрузки" });
+        }
+    }
+    const failed = uploads.filter((u) => u.failed);
+    if (failed.length > 0) {
+        showError(alert, `Не удалось загрузить: ${failed.map((f) => f.fileName).join(", ")} — ${failed[0].error}`);
+        return null;
+    }
+    return uploads;
+}
 
 function renderFiles() {
     attachList.replaceChildren();
@@ -23,11 +50,13 @@ function renderFiles() {
         attachList.hidden = true;
         return;
     }
-    attachList.textContent = `Выбрано файлов: ${pickedFiles.length} — `;
+    const parts = [];
     pickedFiles.forEach((file, i) => {
-        if (i > 0) attachList.append(", ");
-        attachList.append(file.name);
+        const uploaded = uploads[i];
+        const state = uploaded?.failed ? " ⚠ ошибка" : uploaded ? " ✓ загружен" : " … загрузка";
+        parts.push(`${file.name} (${Math.round(file.size / 1024)} КБ)${state}`);
     });
+    attachList.textContent = `Файлы: ${parts.join("; ")}`;
     attachList.hidden = false;
 }
 
@@ -58,7 +87,6 @@ fileInput.addEventListener("change", () => {
     fileInput.value = "";
 });
 
-// Выбор приоритета (макет 61_r21c1): список P1–P4 в диалоге.
 const PRIORITIES = [
     { code: "CRITICAL", label: "P1 · Критический" },
     { code: "HIGH", label: "P2 · Высокий" },
@@ -146,10 +174,24 @@ async function submit() {
     if (data.steps.trim()) payload.stepsToReproduce = data.steps.trim();
 
     try {
+        const uploaded = await uploadPicked();
+        if (uploaded === null) {
+            createBtn.disabled = false;
+            return;
+        }
+
         const { ticket } = await api(`/projects/${project.id}/tickets`, {
             method: "POST",
             body: payload,
         });
+
+        for (const attachment of uploaded) {
+            await api(`/tickets/${ticket.id}/attachments/upload`, {
+                method: "POST",
+                body: { attachmentId: attachment.id },
+            });
+        }
+
         location.assign(`/ticket-created.html?id=${project.id}&ticket=${ticket.id}`);
     } catch (e) {
         showError(form.querySelector(".alert"), e instanceof ApiError ? e.message : "Не удалось создать тикет");
@@ -170,7 +212,6 @@ initProjectPage().then((ctx) => {
 
     document.getElementById("backLink").href = queueUrl;
     cancelBtn.href = queueUrl;
-    // Поле «Проект»: «КОД · Название» по образцу макета (код — имя репозитория).
     const repoCode = ctx.project.repository?.name?.toUpperCase();
     document.getElementById("projectField").value =
         repoCode ? `${repoCode} · ${ctx.project.name}` : ctx.project.name;
@@ -179,7 +220,6 @@ initProjectPage().then((ctx) => {
         loadTickets(projectId)
             .then((tickets) => renderQueueSidebar(document.getElementById("sidebar"), tickets, projectId, ctx.me))
             .catch(() => {
-                // боковая панель второстепенна — форма должна работать и без неё
             });
     }
 });

@@ -21,4 +21,11 @@ public sealed class NotificationsController : ApiControllerBase
         await _notifications.MarkAsReadAsync(id, CurrentUserId, ct);
         return NoContent();
     }
+
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    {
+        await _notifications.DeleteAsync(id, CurrentUserId, ct);
+        return NoContent();
+    }
 }

@@ -60,6 +60,16 @@ public sealed class NotificationService : INotificationService
         notification.MarkAsRead();
         await _notifications.SaveAsync(notification, ct);
     }
+    
+    public async Task DeleteAsync(Guid notificationId, Guid userId, CancellationToken ct = default)
+    {
+        var notification = await _notifications.FindByIdAsync(notificationId, ct);
+        Guard.Ensure(
+            notification is not null && notification.Recipient.Id == userId,
+            "Уведомление не найдено",
+            DomainErrorKind.NotFound);
+        await _notifications.DeleteAsync(notification, ct);
+    }
 
     private async Task<User> RequireUserAsync(Guid userId, CancellationToken ct) =>
         Guard.Found(await _users.FindByIdAsync(userId, ct), "Требуется вход", DomainErrorKind.Unauthenticated);
