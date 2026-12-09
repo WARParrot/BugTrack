@@ -65,6 +65,17 @@ public sealed class TicketsController : ApiControllerBase
     public async Task<ActionResult<TicketResponse>> Archive(Guid id, CancellationToken ct) =>
         new TicketResponse(await _tickets.ArchiveAsync(id, CurrentUserId, ct));
 
+    [HttpPost("tickets/{id}/restore")]
+    public async Task<ActionResult<TicketResponse>> Restore(Guid id, CancellationToken ct) =>
+        new TicketResponse(await _tickets.RestoreTicketAsync(id, CurrentUserId, ct));
+
+    [HttpDelete("tickets/{id}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    {
+        await _tickets.DeleteTicketAsync(id, CurrentUserId, ct);
+        return NoContent();
+    }
+
     [HttpPut("tickets/{id}/release")]
     public async Task<ActionResult<TicketResponse>> SetRelease(Guid id, SetReleaseRequest request, CancellationToken ct) =>
         new TicketResponse(await _tickets.SetReleaseAsync(id, CurrentUserId, request.Version, ct));

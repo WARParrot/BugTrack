@@ -28,14 +28,18 @@
     </header>
 
     <div class="layout">
-        <aside class="sidebar">
-            <h2>Разделы</h2>
-            <a class="side-link" href="/projects.html">Все проекты</a>
-        </aside>
+        <aside class="sidebar" id="sidebar"></aside>
         <main class="content">
             <div class="page-head">
                 <h1 id="title">Архив</h1>
             </div>
+
+            <p class="crumbs" id="archiveTabs">
+                <a href="?tab=ARCHIVED" data-tab="ARCHIVED" class="active">Архив</a>
+                <span class="muted"> · </span>
+                <a href="?tab=CLOSED" data-tab="CLOSED">Закрытые</a>
+            </p>
+
             <div class="alert" role="alert" hidden id="alert"></div>
             <div class="card">
                 <p class="muted" id="status">Загрузка…</p>
@@ -44,9 +48,10 @@
                         <tr>
                             <th>Тикет</th>
                             <th>Название</th>
+                            <th>Исполнитель</th>
                             <th>Статус</th>
-                            <th>Релиз</th>
                             <th>Дедлайн</th>
+                            <th></th>
                         </tr>
                     </thead>
                     <tbody></tbody>
@@ -55,49 +60,6 @@
         </main>
     </div>
 
-    <script type="module">
-        import { api, ApiError, initProjectPage, showError } from "/app.js";
-
-        const ctx = await initProjectPage();
-        if (ctx) {
-            const alertEl = document.getElementById("alert");
-            const statusEl = document.getElementById("status");
-            const table = document.querySelector("table");
-            const tbody = table.querySelector("tbody");
-
-            try {
-                const { tickets } = await api(`/projects/${ctx.project.id}/tickets`);
-                const list = tickets.filter((t) => t.status === "CLOSED" || t.status === "ARCHIVED");
-
-                document.getElementById("title").textContent = `Архив · ${ctx.project.name}`;
-
-                if (list.length === 0) {
-                    statusEl.textContent = "Архивных тикетов нет.";
-                } else {
-                    const rows = list.map((t) => {
-                        const tr = document.createElement("tr");
-                        for (const text of [
-                            t.id.split("-")[0].toUpperCase(),
-                            t.title,
-                            t.status,
-                            t.release?.version ?? "—",
-                            t.deadline ? new Date(t.deadline).toLocaleDateString("ru-RU") : "—",
-                        ]) {
-                            const td = document.createElement("td");
-                            td.textContent = text;
-                            tr.append(td);
-                        }
-                        return tr;
-                    });
-                    tbody.replaceChildren(...rows);
-                    table.hidden = false;
-                    statusEl.hidden = true;
-                }
-            } catch (e) {
-                statusEl.hidden = true;
-                showError(alertEl, e instanceof ApiError ? e.message : "Не удалось загрузить архив");
-            }
-        }
-    </script>
+    <script type="module" src="/archive.js"></script>
 </body>
 </html>

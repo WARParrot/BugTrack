@@ -31,6 +31,10 @@ public interface ITicketService
 
     Task<TicketDto> ArchiveAsync(Guid ticketId, Guid managerId, CancellationToken ct = default);
 
+    Task<TicketDto> RestoreTicketAsync(Guid ticketId, Guid managerId, CancellationToken ct = default);
+
+    Task DeleteTicketAsync(Guid ticketId, Guid managerId, CancellationToken ct = default);
+
     Task<TicketDto> SetDeadlineAsync(Guid ticketId, Guid actorId, DateTimeOffset deadline, CancellationToken ct = default);
 
     Task<TicketDto> SetPriorityAsync(Guid ticketId, Guid actorId, TicketPriority priority, CancellationToken ct = default);

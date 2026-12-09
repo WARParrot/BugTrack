@@ -8,7 +8,7 @@ const FILTERS = [
     { label: "Ожидают проверки", query: "&status=READY_FOR_REVIEW", count: (t) => t.status === "READY_FOR_REVIEW" },
     { label: "Все активные", query: "", count: (t) => isActive(t) },
     { label: "Пересмотренные", query: "&status=REOPENED", count: (t) => t.status === "REOPENED" },
-    { label: "Исправления", query: "&fixed=1", count: (t) => Boolean(t.mergeRequestUrl) },
+    { label: "Исправления", query: "&fixed=1", count: (t) => Boolean(t.mergeRequestUrl), href: "fixes.html" },
     { label: "Архив", query: "&status=ARCHIVED", count: (t) => t.status === "ARCHIVED" },
 ];
 
@@ -32,9 +32,9 @@ function el(tag, className, text) {
     return node;
 }
 
-function filterRow(label, count, projectId, query) {
+function filterRow(label, count, projectId, query, href = "queue.html") {
     const a = el("a", "side-row");
-    a.href = `/queue.html?id=${projectId}${query}`;
+    a.href = `/${href}?id=${projectId}${query}`;
     a.append(el("span", null, label), el("span", "side-num", String(count)));
     return a;
 }
@@ -70,7 +70,7 @@ export function renderQueueSidebar(container, tickets, projectId, me, selectedTi
     const filters = el("div");
     filters.id = "queueFilters";
     for (const f of FILTERS) {
-        filters.append(filterRow(f.label, tickets.filter((t) => f.count(t, me)).length, projectId, f.query));
+        filters.append(filterRow(f.label, tickets.filter((t) => f.count(t, me)).length, projectId, f.query, f.href));
     }
 
     const active = tickets.filter(isActive);
@@ -80,7 +80,13 @@ export function renderQueueSidebar(container, tickets, projectId, me, selectedTi
     nav.id = "queueNav";
     for (const ticket of active) nav.append(previewCard(ticket, ticket.id === selectedTicketId));
 
-    container.append(heading, filters, countHeading, nav);
+    container.append(heading, newTicketBtn(projectId), filters, countHeading, nav);
+}
+
+function newTicketBtn(projectId) {
+    const a = el("a", "side-btn", "+ Тикет");
+    a.href = `/new-ticket.html?id=${projectId}`;
+    return a;
 }
 
 export async function loadTickets(projectId) {

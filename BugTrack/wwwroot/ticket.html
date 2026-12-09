@@ -42,23 +42,15 @@
                 <span id="prioChip" class="badge prio-chip"></span>
             </div>
             <p class="muted" id="createdLine"></p>
+            <p class="ticket-note" id="ticketNote" hidden></p>
 
             <div class="alert" role="alert" hidden id="alert"></div>
 
             <div class="ticket-actions" id="actions"></div>
 
-            <form id="mrForm" class="card mr-form" hidden>
-                <div class="alert" role="alert" hidden></div>
-                <div class="add-field">
-                    <label for="mrUrlInput">URL Merge Request</label>
-                    <input type="url" id="mrUrlInput" name="url" required maxlength="2048"
-                           placeholder="https://git.example.org/repo/-/merge_requests/1" autocomplete="off">
-                </div>
-                <div class="add-actions">
-                    <button type="submit" class="btn btn-primary">Прикрепить MR</button>
-                    <button type="button" class="btn" id="mrCancelBtn">Отмена</button>
-                </div>
-            </form>
+            <div class="modal-backdrop" id="modalBackdrop" hidden>
+                <div class="modal-card" role="dialog" aria-modal="true" id="modalCard"></div>
+            </div>
 
             <div class="ticket-layout">
                 <section class="ticket-main">
@@ -135,9 +127,6 @@
         const attachmentsEl = document.getElementById("attachments");
         const mrLine = document.getElementById("mrLine");
         const mrLink = document.getElementById("mrLink");
-        const mrForm = document.getElementById("mrForm");
-        const mrAlert = mrForm.querySelector(".alert");
-        const mrSubmit = mrForm.querySelector("button[type=submit]");
         const commentsEl = document.getElementById("comments");
         const commentCount = document.getElementById("commentCount");
         const commentForm = document.getElementById("commentForm");
@@ -151,7 +140,7 @@
         const STATUS_LABELS = {
             OPEN: "OPEN",
             IN_PROGRESS: "IN PROGRESS",
-            READY_FOR_REVIEW: "REVIEW",
+            READY_FOR_REVIEW: "READY FOR REVIEW",
             REOPENED: "REOPENED",
             CLOSED: "CLOSED",
             ARCHIVED: "ARCHIVED",
@@ -174,6 +163,16 @@
             REOPENED: "вернул на доработку",
             CLOSED: "закрыл",
             ARCHIVED: "архивировал",
+            RESTORED: "восстановил из архива",
+        };
+
+        const STATUS_HINTS = {
+            OPEN: "Тикет не назначен. Назначьте исполнителя или передайте на проверку.",
+            IN_PROGRESS: "Исполнитель работает над тикетом.",
+            READY_FOR_REVIEW: "Исправление отправлено на проверку.",
+            REOPENED: "Тикет возвращён на доработку.",
+            CLOSED: "Тикет закрыт. Можно отправить в архив или удалить.",
+            ARCHIVED: "Тикет отправлен в архив.",
         };
 
         let ctx = null;
@@ -238,12 +237,25 @@
                 && (ticket.status === "OPEN" || ticket.status === "REOPENED");
         }
 
+        function canDecline() {
+            return isDeveloper() && isAssignee()
+                && (ticket.status === "OPEN" || ticket.status === "REOPENED");
+        }
+
+        function canAttachMr() {
+            return isDeveloper() && isAssignee() && ticket.status === "IN_PROGRESS";
+        }
+
         function canSubmitFix() {
             return isDeveloper() && isAssignee() && ticket.status === "IN_PROGRESS";
         }
 
         function canClose() {
             return isTester() && ticket.status === "READY_FOR_REVIEW";
+        }
+
+        function canDelete() {
+            return isManager() && (ticket.status === "CLOSED" || ticket.status === "ARCHIVED");
         }
 
         function canStartReview() {
@@ -256,11 +268,220 @@
         }
 
         function canPickRelease() {
-            return isTester() && ticket.status === "READY_FOR_REVIEW";
+            return (isTester() || isManager()) && ticket.status === "READY_FOR_REVIEW";
+        }
+
+        function canAssign() {
+            return isManager() && (ticket.status === "OPEN" || ticket.status === "REOPENED");
+        }
+
+        function canPickPriority() {
+            return isManager() && ticket.status !== "ARCHIVED";
+        }
+
+        function canPickDeadline() {
+            return isManager() && ticket.status !== "ARCHIVED";
         }
 
         function canArchive() {
             return isManager() && ticket.status === "CLOSED";
+        }
+
+        // ----- Модальные окна (17_r06c2, 59_r20c2, 29_r10c2) -----
+
+        function openModal(content) {
+            const card = document.getElementById("modalCard");
+            card.replaceChildren(content);
+            document.getElementById("modalBackdrop").hidden = false;
+        }
+
+        function closeModal() {
+            document.getElementById("modalBackdrop").hidden = true;
+        }
+
+        function modalForm(title, hint, fieldsHtml, submitLabel, danger, onSubmit) {
+            const form = document.createElement("form");
+            form.innerHTML = `
+                <h2>${title}</h2>
+                <p class="muted">${hint}</p>
+                <div class="alert" role="alert" hidden></div>
+                ${fieldsHtml}
+                <div class="modal-actions">
+                    <button type="submit" class="btn ${danger ? "btn-danger" : "btn-primary"}">${submitLabel}</button>
+                    <button type="button" class="btn" data-close>Отмена</button>
+                </div>`;
+
+            form.querySelector("[data-close]").addEventListener("click", closeModal);
+            form.addEventListener("submit", async (event) => {
+                event.preventDefault();
+                const alertEl = form.querySelector(".alert");
+                const button = form.querySelector("button[type=submit]");
+                alertEl.hidden = true;
+                button.disabled = true;
+                try {
+                    await onSubmit(Object.fromEntries(new FormData(form)));
+                    closeModal();
+                    await reload();
+                } catch (e) {
+                    showError(alertEl, e instanceof ApiError ? e.message : "Не удалось выполнить действие");
+                    button.disabled = false;
+                }
+            });
+            return form;
+        }
+
+        function declineModal() {
+            openModal(modalForm(
+                "Отклонить тикет",
+                "Укажите причину отказа — её увидят менеджер и автор тикета.",
+                `<textarea name="reason" maxlength="2000" required
+                          placeholder="Например: не могу воспроизвести проблему"></textarea>`,
+                "Отклонить", true,
+                (data) => api(`/tickets/${ticket.id}/decline`, { method: "POST", body: { reason: data.reason.trim() } }),
+            ));
+        }
+
+        function reworkModal() {
+            openModal(modalForm(
+                "Вернуть на доработку",
+                "Укажите, что нужно исправить — исполнитель получит уведомление.",
+                `<textarea name="reason" maxlength="2000" required
+                          placeholder="Например: исправление не решает проблему, шаги из описания всё ещё падают"></textarea>`,
+                "Вернуть на доработку", false,
+                async (data) => {
+                    await api(`/tickets/${ticket.id}/reopen`, { method: "POST", body: { reason: data.reason.trim() } });
+                    location.assign(`/ticket-returned.html?id=${ctx.project.id}&ticket=${ticket.id}`);
+                },
+            ));
+        }
+
+        function deleteModal() {
+            openModal(modalForm(
+                "Удалить тикет?",
+                "Тикет и его обсуждение будут удалены безвозвратно. Действие нельзя отменить.",
+                "",
+                "Удалить тикет", true,
+                async () => {
+                    await api(`/tickets/${ticket.id}`, { method: "DELETE" });
+                    location.assign(`/queue.html?id=${ctx.project.id}`);
+                },
+            ));
+        }
+
+        function archiveModal() {
+            openModal(modalForm(
+                "Архивировать тикет?",
+                "Тикет уйдёт в архив проекта. Изменения по нему станут недоступны.",
+                "",
+                "Архивировать", false,
+                () => api(`/tickets/${ticket.id}/archive`, { method: "POST" }),
+            ));
+        }
+
+        // Календарь дедлайна: обычный выбор месяца (29_r10c2).
+        function deadlineModal() {
+            const form = document.createElement("form");
+            form.innerHTML = `
+                <h2>Дедлайн</h2>
+                <p class="muted">Выберите дату — она будет закреплена за тикетом.</p>
+                <div class="alert" role="alert" hidden></div>
+                <div class="cal-head">
+                    <button type="button" class="btn" data-prev>&larr;</button>
+                    <p class="cal-title"></p>
+                    <button type="button" class="btn" data-next>&rarr;</button>
+                </div>
+                <div class="cal-grid"></div>
+                <p class="cal-selected">Дата не выбрана</p>
+                <div class="modal-actions">
+                    <button type="submit" class="btn btn-primary" disabled>Установить дедлайн</button>
+                    <button type="button" class="btn" data-close>Отмена</button>
+                </div>`;
+
+            const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня",
+                "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+            const MONTH_NAMES = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
+                "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
+
+            const today = new Date();
+            let year = today.getFullYear();
+            let month = today.getMonth();
+            let chosen = null;
+
+            const titleEl = form.querySelector(".cal-title");
+            const gridEl = form.querySelector(".cal-grid");
+            const selectedEl = form.querySelector(".cal-selected");
+            const submitBtn = form.querySelector("button[type=submit]");
+
+            function renderCalendar() {
+                titleEl.textContent = `${MONTH_NAMES[month]} ${year}`;
+                gridEl.replaceChildren();
+                for (const dow of ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]) {
+                    gridEl.append(el("div", "cal-dow", dow));
+                }
+                const first = new Date(year, month, 1);
+                const offset = (first.getDay() + 6) % 7; // неделя с понедельника
+                const days = new Date(year, month + 1, 0).getDate();
+                for (let i = 0; i < offset; i++) gridEl.append(el("button", "cal-day empty"));
+
+                const todayMid = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+                for (let day = 1; day <= days; day++) {
+                    const btn = el("button", "cal-day", String(day));
+                    btn.type = "button";
+                    const date = new Date(year, month, day);
+                    const past = date < todayMid;
+                    if (past) btn.classList.add("past");
+                    if (chosen && date.getTime() === chosen.getTime()) btn.classList.add("chosen");
+                    if (!past) {
+                        btn.addEventListener("click", () => {
+                            chosen = date;
+                            const d = String(day).padStart(2, "0");
+                            const m = String(month + 1).padStart(2, "0");
+                            selectedEl.textContent =
+                                `Выбрано: ${d}.${m}.${year} (${day} ${MONTHS[month]} ${year})`;
+                            submitBtn.disabled = false;
+                            renderCalendar();
+                        });
+                    } else {
+                        btn.disabled = true;
+                    }
+                    gridEl.append(btn);
+                }
+            }
+
+            form.querySelector("[data-prev]").addEventListener("click", () => {
+                month--;
+                if (month < 0) { month = 11; year--; }
+                renderCalendar();
+            });
+            form.querySelector("[data-next]").addEventListener("click", () => {
+                month++;
+                if (month > 11) { month = 0; year++; }
+                renderCalendar();
+            });
+            form.querySelector("[data-close]").addEventListener("click", closeModal);
+
+            form.addEventListener("submit", async (event) => {
+                event.preventDefault();
+                if (!chosen) return;
+                const alertEl = form.querySelector(".alert");
+                submitBtn.disabled = true;
+                try {
+                    const d = String(chosen.getDate()).padStart(2, "0");
+                    const m = String(chosen.getMonth() + 1).padStart(2, "0");
+                    await api(`/tickets/${ticket.id}/deadline`, {
+                        method: "PUT",
+                        body: { deadline: `${chosen.getFullYear()}-${m}-${d}T12:00:00Z` },
+                    });
+                    closeModal();
+                    await reload();
+                } catch (e) {
+                    showError(alertEl, e instanceof ApiError ? e.message : "Не удалось установить дедлайн");
+                    submitBtn.disabled = false;
+                }
+            });
+
+            renderCalendar();
+            openModal(form);
         }
 
         async function runAction(control, fn) {
@@ -287,23 +508,35 @@
         function renderActions() {
             actionsEl.replaceChildren();
 
-            if (canSubmitFix()) {
-                actionsEl.append(actionButton("Прикрепить MR", false, () => {
-                    mrForm.hidden = false;
-                    document.getElementById("mrUrlInput").focus();
+            // Менеджер: назначить исполнителя / изменить приоритет / дедлайн / архив.
+            if (canAssign()) {
+                actionsEl.append(actionButton("Назначить исполнителя", false, () => {
+                    location.assign(`/pick-developer.html?id=${ctx.project.id}&ticket=${ticket.id}`);
                 }));
+            }
+            if (canPickPriority()) {
+                actionsEl.append(actionButton("Изменить приоритет", false, () => {
+                    location.assign(`/pick-priority.html?id=${ctx.project.id}&ticket=${ticket.id}`);
+                }));
+            }
+            if (canPickDeadline()) {
+                actionsEl.append(actionButton("Установить дедлайн", false, deadlineModal));
+            }
+            if (canArchive()) {
+                actionsEl.append(actionButton("В архив", false, async () => {
+                    await api(`/tickets/${ticket.id}/archive`, { method: "POST" });
+                }));
+            }
+
+            if (canSubmitFix()) {
                 actionsEl.append(actionButton("Передать на проверку", true, async () => {
-                    const url = ticket.mergeRequestUrl
-                        ?? document.getElementById("mrUrlInput").value;
+                    const url = ticket.mergeRequestUrl;
                     if (!url) {
-                        mrForm.hidden = false;
-                        document.getElementById("mrUrlInput").focus();
+                        location.assign(`/attach-mr.html?id=${ctx.project.id}&ticket=${ticket.id}&submit=1`);
                         return;
                     }
-                    await api(`/tickets/${ticket.id}/submit-fix`, {
-                        method: "POST",
-                        body: { url },
-                    });
+                    await api(`/tickets/${ticket.id}/submit-fix`, { method: "POST", body: { url } });
+                    location.assign(`/fix-sent.html?id=${ctx.project.id}&ticket=${ticket.id}`);
                 }));
             }
 
@@ -311,52 +544,18 @@
                 actionsEl.append(actionButton("Взять в работу", true, async () => {
                     await api(`/tickets/${ticket.id}/take`, { method: "POST" });
                 }));
-                actionsEl.append(actionButton("Отклонить", false, async () => {
-                    const reason = prompt("Причина отказа:");
-                    if (reason === null) throw new Error("cancelled");
-                    await api(`/tickets/${ticket.id}/decline`, { method: "POST", body: { reason } });
+            }
+            if (canDecline()) {
+                actionsEl.append(actionButton("Отклонить", false, declineModal));
+            }
+
+            if (canAttachMr()) {
+                actionsEl.append(actionButton(ticket.mergeRequestUrl ? "Изменить MR" : "Прикрепить MR", false, () => {
+                    location.assign(`/attach-mr.html?id=${ctx.project.id}&ticket=${ticket.id}`);
                 }));
             }
 
-            if (canClose()) {
-                if (canPickRelease()) {
-                    const releaseWrap = el("span", "release-picker");
-                    const releaseSelect = el("select", "role-select");
-                    releaseSelect.setAttribute("aria-label", "Релиз");
-                    const none = el("option", null, "Релиз: не выбран");
-                    none.value = "";
-                    releaseSelect.append(none);
-                    if (ticket.release) {
-                        const current = el("option", null, `Релиз: ${ticket.release.version}`);
-                        current.value = ticket.release.version;
-                        releaseSelect.append(current);
-                    }
-                    for (const r of releases) {
-                        if (ticket.release?.id === r.id) continue;
-                        const opt = el("option", null, `Релиз: ${r.version}`);
-                        opt.value = r.version;
-                        releaseSelect.append(opt);
-                    }
-                    releaseSelect.value = ticket.release?.version ?? "";
-                    releaseSelect.addEventListener("change", () => runAction(releaseSelect, async () => {
-                        if (!releaseSelect.value) return;
-                        await api(`/tickets/${ticket.id}/release`, {
-                            method: "PUT",
-                            body: { version: releaseSelect.value },
-                        });
-                    }));
-                    releaseWrap.append(releaseSelect);
-                    actionsEl.append(releaseWrap);
-                }
-
-                const closeBtn = el("button", "btn btn-success", "Подтвердить исправление и закрыть");
-                closeBtn.type = "button";
-                closeBtn.addEventListener("click", () => runAction(closeBtn, async () => {
-                    await api(`/tickets/${ticket.id}/close`, { method: "POST" });
-                }));
-                actionsEl.append(closeBtn);
-            }
-
+            // Тестировщик: проверить / вернуть на доработку / выбрать релиз / закрыть (8_r03c2).
             if (canStartReview()) {
                 actionsEl.append(actionButton("Проверить", false, async () => {
                     await api(`/tickets/${ticket.id}/start-review`, { method: "POST" });
@@ -364,21 +563,32 @@
             }
 
             if (canReopen()) {
-                actionsEl.append(actionButton("Вернуть на доработку", false, async () => {
-                    const reason = prompt("Причина доработки:");
-                    if (reason === null) throw new Error("cancelled");
-                    await api(`/tickets/${ticket.id}/reopen`, { method: "POST", body: { reason } });
-                }));
+                actionsEl.append(actionButton("Вернуть на доработку", false, reworkModal));
             }
 
-            if (canArchive()) {
-                actionsEl.append(actionButton("В архив", false, async () => {
-                    await api(`/tickets/${ticket.id}/archive`, { method: "POST" });
+            if (canClose()) {
+                if (canPickRelease()) {
+                    actionsEl.append(actionButton("Выбрать релиз", false, () => {
+                        location.assign(`/pick-release.html?id=${ctx.project.id}&ticket=${ticket.id}`);
+                    }));
+                }
+
+                const closeBtn = el("button", "btn btn-success", "Подтвердить исправление и закрыть");
+                closeBtn.type = "button";
+                closeBtn.addEventListener("click", () => runAction(closeBtn, async () => {
+                    await api(`/tickets/${ticket.id}/close`, { method: "POST" });
+                    location.assign(`/fix-confirmed.html?id=${ctx.project.id}&ticket=${ticket.id}`);
                 }));
+                actionsEl.append(closeBtn);
+            }
+
+            // Менеджер на закрытом тикете: удалить (16_r06c1 / 42_r14c3).
+            if (canDelete()) {
+                actionsEl.append(actionButton("Удалить тикет", false, deleteModal));
             }
         }
 
-        function renderHead() {
+        function renderHead(events = []) {
             document.title = `${ticket.id.slice(0, 8).toUpperCase()} · BugTrack`;
             titleEl.textContent = ticket.title;
             statusChip.textContent = STATUS_LABELS[ticket.status] ?? ticket.status;
@@ -387,6 +597,18 @@
             prioChip.className = `badge prio-chip p-${ticket.priority}`;
             createdLine.textContent =
                 `Создан ${ticket.reporter.fullName} · ${formatDateTime(ticket.createdAt)}`;
+
+            // Подсказка по статусу; для доработки добавляем причину возврата (23_r08c2).
+            let note = STATUS_HINTS[ticket.status] ?? "";
+            if (ticket.status === "REOPENED") {
+                const reopenEvent = [...events]
+                    .sort((a, b) => new Date(b.occurredAt) - new Date(a.occurredAt))
+                    .find((e) => e.type === "REOPENED");
+                if (reopenEvent?.note) note += ` Причина: «${reopenEvent.note}»`;
+            }
+            const noteEl = document.getElementById("ticketNote");
+            noteEl.textContent = note;
+            noteEl.hidden = !note;
             descriptionEl.textContent = ticket.description || "—";
 
             const existingSteps = document.getElementById("stepsBlock");
@@ -460,20 +682,25 @@
             replyLine.hidden = true;
         }
 
+        function canModerateComments() {
+            return isManager() || ctx.me.isAdmin;
+        }
+
         function deleteButton(c) {
             const btn = el("button", "btn btn-danger comment-delete", "Удалить");
             btn.type = "button";
-            btn.addEventListener("click", async () => {
-                btn.disabled = true;
-                try {
-                    await api(`/tickets/${ticketId}/comments/${c.id}`, { method: "DELETE" });
-                    await reload();
-                } catch (e) {
-                    showError(commentAlert, e instanceof ApiError ? e.message : "Не удалось удалить комментарий");
-                    btn.disabled = false;
-                }
-            });
+            btn.addEventListener("click", () => deleteCommentModal(c));
             return btn;
+        }
+
+        function deleteCommentModal(c) {
+            openModal(modalForm(
+                "Удалить комментарий?",
+                `Автор: ${c.author.fullName}. Комментарий будет удалён безвозвратно.`,
+                `<p class="comment-text pre-wrap modal-comment-text">${c.text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`,
+                "Удалить комментарий", true,
+                () => api(`/tickets/${ticketId}/comments/${c.id}`, { method: "DELETE" }),
+            ));
         }
 
         function authorNameOf(commentId) {
@@ -498,7 +725,10 @@
             card.append(head);
             const body = el("div", "comment-body");
             body.append(el("p", "comment-text pre-wrap", c.text));
-            if (c.author.id === ctx.me.id && ticket.status !== "ARCHIVED") {
+            // Свой комментарий удаляет автор; чужие — менеджер и администратор
+            // (73_r25c1 … 78_r26c3), кроме архивного тикета.
+            const mine = c.author.id === ctx.me.id;
+            if (ticket.status !== "ARCHIVED" && (mine || canModerateComments())) {
                 body.append(deleteButton(c));
             }
             card.append(body);
@@ -556,7 +786,7 @@
             const { ticket: t } = await api(`/tickets/${ticketId}`);
             ticket = t;
             const { events } = await api(`/tickets/${ticketId}/events`);
-            renderHead();
+            renderHead(events);
             renderAttachments();
             renderComments();
             renderActivity(events);
@@ -585,31 +815,6 @@
         });
 
         document.getElementById("replyCancel").addEventListener("click", cancelReply);
-
-        mrForm.addEventListener("submit", async (event) => {
-            event.preventDefault();
-            mrAlert.hidden = true;
-            mrSubmit.disabled = true;
-            const url = document.getElementById("mrUrlInput").value;
-            try {
-                await api(`/tickets/${ticketId}/merge-request`, {
-                    method: "POST",
-                    body: { url },
-                });
-                mrForm.reset();
-                mrForm.hidden = true;
-                await reload();
-            } catch (e) {
-                showError(mrAlert, e instanceof ApiError ? e.message : "Не удалось прикрепить MR");
-                mrSubmit.disabled = false;
-            }
-        });
-
-        document.getElementById("mrCancelBtn").addEventListener("click", () => {
-            mrForm.reset();
-            mrAlert.hidden = true;
-            mrForm.hidden = true;
-        });
 
         if (!ticketId) {
             location.replace("/projects.html");

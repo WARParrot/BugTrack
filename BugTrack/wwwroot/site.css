@@ -236,6 +236,7 @@ th { color: var(--muted); font-weight: 500; }
 .prio-row { display: flex; align-items: flex-end; gap: 16px; }
 .prio-field { flex: 0 0 auto; }
 .prio-field select { min-width: 180px; }
+.prio-picker { min-width: 180px; justify-content: flex-start; }
 .prio-hint { margin: 0 0 9px; }
 .dropzone { margin-top: 4px; padding: 28px 24px; border: 1px dashed var(--border); border-radius: 8px; background: #eef0f4; text-align: left; cursor: pointer; }
 .dropzone:hover, .dropzone.drag { border-color: var(--accent); background: #eef4fd; }
@@ -246,6 +247,83 @@ th { color: var(--muted); font-weight: 500; }
 /* Страница «Тикет создан» (ticket-created.html) */
 .created-tcode { color: var(--accent); }
 .created-status-line { margin: 14px 0 0; color: #15803d; }
+
+/* Модальные окна ( declining тикета, возврат на доработку, дедлайн) */
+.modal-backdrop { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-start; justify-content: center; padding: 96px 16px 32px; background: rgba(29, 37, 48, 0.55); overflow-y: auto; }
+.modal-card { width: 100%; max-width: 640px; background: var(--surface); border-radius: 12px; box-shadow: 0 18px 48px rgba(16, 24, 40, 0.35); padding: 28px 32px; }
+.modal-card h2 { margin: 0 0 10px; font-size: 22px; }
+.modal-card .muted { margin: 0 0 14px; }
+.modal-card textarea { width: 100%; padding: 10px 12px; font: inherit; border: 1px solid var(--border); border-radius: 6px; resize: vertical; min-height: 110px; }
+.modal-card textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.modal-card textarea::placeholder { color: var(--muted); }
+.modal-check { display: flex; align-items: center; gap: 10px; margin: 14px 0 4px; }
+.modal-check input { width: 16px; height: 16px; accent-color: var(--accent); }
+.modal-actions { display: flex; gap: 10px; margin-top: 18px; }
+
+/* Календарь дедлайна (макет 29_r10c2, обычный календарь) */
+.cal-head { display: flex; align-items: center; gap: 14px; margin: 14px 0 8px; }
+.cal-title { margin: 0; font-size: 18px; font-weight: 600; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 44px); gap: 6px; margin-top: 6px; }
+.cal-dow { padding: 6px 0; text-align: center; font-size: 12px; color: var(--muted); font-weight: 600; }
+.cal-day { width: 44px; height: 40px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); font: inherit; cursor: pointer; }
+.cal-day:hover { border-color: var(--accent); }
+.cal-day.empty { border: none; background: none; cursor: default; }
+.cal-day.past { color: var(--muted); opacity: 0.55; }
+.cal-day.chosen { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.cal-selected { margin: 14px 0 0; color: var(--accent); font-weight: 500; }
+
+/* Страницы выбора (pick-developer, pick-priority, pick-release) */
+.pick-card { max-width: 1200px; padding: 8px 0; }
+.pick-hint { margin: 0 0 16px; }
+.pick-row { display: flex; align-items: center; gap: 14px; padding: 14px 20px; border-bottom: 1px solid var(--border); }
+.pick-row:last-child { border-bottom: none; }
+.pick-row.selected { background: #eef4fd; }
+.pick-row input[type="radio"] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+.pick-name { flex: 1 1 auto; margin: 0; font-weight: 500; cursor: pointer; }
+
+/* Форма «Прикрепить Merge Request» (attach-mr.html) */
+.mr-page-form { max-width: 860px; }
+.mr-page-form label { margin-top: 14px; }
+.mr-existing { margin: 18px 0 0; font-weight: 600; }
+.mr-existing a { color: var(--accent); text-decoration: none; }
+.mr-existing a:hover { text-decoration: underline; }
+.mr-page-actions { display: flex; gap: 8px; margin-top: 16px; }
+
+/* Рабочие экраны ролей (role-workspace.html, макеты 63_r21c3 и 64_r22c1) */
+.ws-role-chip { background: var(--accent); border-color: var(--accent); color: #fff; margin-left: 12px; }
+.ws-card { max-width: 1200px; padding: 24px 28px; }
+.ws-card h2 { margin: 0 0 6px; font-size: 22px; }
+.ws-meta { margin: 0 0 4px; color: var(--muted); }
+.ws-actions { display: flex; gap: 10px; margin: 16px 0; }
+.ws-comment { padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); margin-bottom: 8px; }
+.ws-comment .comment-author { font-weight: 600; color: var(--text); }
+
+/* Подсказка под формой тикета (ticket.html) */
+.ticket-note { margin: 6px 0 0; color: var(--muted); }
+
+/* Итоговые страницы тикета (fix-confirmed.html, ticket-returned.html) */
+.outcome-card { max-width: 640px; padding: 28px 32px; }
+.outcome-card h2 { margin: 0 0 12px; font-size: 22px; }
+.outcome-meta { margin: 0; color: var(--muted); }
+.outcome-line { margin: 14px 0 0; color: #15803d; }
+.outcome-line.warn { color: #b45309; }
+.outcome-line pre { margin: 6px 0 0; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; background: #f6f7f9; border: 1px solid var(--border); border-radius: 6px; font: inherit; color: var(--text); }
+
+/* Удаление тикета (макет 42_r14c3) */
+.modal-danger-title { color: var(--danger); }
+
+/* Архив проекта (archive.html, макет 11_r04c2) */
+.crumbs [data-tab] { color: var(--muted); text-decoration: none; }
+.crumbs [data-tab]:hover { text-decoration: underline; }
+.crumbs [data-tab].active { color: var(--accent); font-weight: 600; }
+td .btn { margin-right: 6px; }
+
+/* Цитата удаляемого комментария в модалке (73_r25c1) */
+.modal-comment-text { margin: 8px 0 0; padding: 10px 12px; background: #f6f7f9; border: 1px solid var(--border); border-radius: 6px; }
+
+/* Кнопка удаления в шапке комментария рабочего экрана (78_r26c3) */
+.ws-comment .comment-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ws-comment .comment-delete { padding: 2px 10px; font-size: 12px; }
 
 /* Назначение участников (assign-member.html, assign-confirm.html) и рабочее пространство админа */
 .content h1 { margin: 0 0 6px; font-size: 24px; }

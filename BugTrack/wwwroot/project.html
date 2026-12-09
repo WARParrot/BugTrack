@@ -50,6 +50,14 @@
 
             <p class="deadline-line" id="deadlineLine" hidden></p>
 
+            <section class="card admin-workspace" id="wsEntry" hidden>
+                <h2>Рабочий экран</h2>
+                <p class="admin-desc">Сводка по тикету вашей роли: свойства, действия и обсуждение.</p>
+                <div class="admin-actions">
+                    <a class="btn btn-primary" id="wsLink">Открыть рабочий экран</a>
+                </div>
+            </section>
+
             <section class="card admin-workspace" id="adminWorkspace" hidden>
                 <h2>Управление проектом</h2>
                 <p class="admin-desc">Администратор создаёт проект, добавляет участников и назначает роли.</p>
@@ -107,6 +115,23 @@
                 const activeCount = tickets.filter(isActive).length;
                 const openCount = tickets.filter((t) => t.status === "OPEN").length;
                 const reviewCount = tickets.filter((t) => t.status === "READY_FOR_REVIEW").length;
+
+                // Рабочий экран роли (макеты 63_r21c3, 64_r22c1 и 65_r22c2):
+                // менеджер — открытый неназначенный тикет, разработчик — его тикет,
+                // тестировщик — тикет на проверке.
+                const ws = document.getElementById("wsEntry");
+                if (role === "PROJECT_MANAGER" || role === "DEVELOPER" || role === "TESTER") {
+                    const mine = role === "PROJECT_MANAGER"
+                        ? tickets.find((t) => t.status === "OPEN" && !t.assignee)
+                        : role === "DEVELOPER"
+                            ? tickets.find((t) => t.assignee?.id === me.id
+                                && (t.status === "OPEN" || t.status === "IN_PROGRESS" || t.status === "REOPENED"))
+                            : tickets.find((t) => t.status === "READY_FOR_REVIEW");
+                    if (mine) {
+                        document.getElementById("wsLink").href = `/role-workspace.html?id=${project.id}&ticket=${mine.id}`;
+                        ws.hidden = false;
+                    }
+                }
 
                 // Рабочее пространство администратора (макет 50_r17c2)
                 if (me.isAdmin) {

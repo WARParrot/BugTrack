@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Подтвердить назначение · BugTrack</title>
+    <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-left">
+            <a class="icon-btn" id="backLink" href="/projects.html" aria-label="Назад">&#8592;</a>
+            <a class="brand" href="/projects.html">BugTrack</a>
+            <span class="proj-pill" hidden></span>
+            <nav class="proj-nav">
+                <a data-project-tab="/project.html">Обзор</a>
+                <a data-project-tab="/queue.html" class="active">Очередь</a>
+                <a data-project-tab="/participants.html">Участники</a>
+                <a data-project-tab="/archive.html">Архив</a>
+            </nav>
+        </div>
+        <div class="topbar-right">
+            <a class="muted notif-link" href="/notifications.html">Уведомления</a>
+            <span class="role-chip badge" hidden></span>
+            <button type="button" class="avatar" aria-label="Профиль"
+                    onclick="location.assign('/profile.html')"></button>
+        </div>
+    </header>
+
+    <main class="content">
+        <h1>Подтвердить назначение исполнителя</h1>
+        <p class="muted assign-hint">Исполнитель получит уведомление и сможет взять тикет в работу.</p>
+
+        <div class="alert" role="alert" hidden id="alert"></div>
+
+        <section class="card confirm-card">
+            <p class="confirm-line"><strong id="devLine">…</strong></p>
+            <p class="muted" id="ticketLine"></p>
+            <div class="confirm-actions">
+                <button type="button" class="btn" id="cancelBtn">Отмена</button>
+                <button type="button" class="btn btn-primary" id="confirmBtn">Подтвердить назначение</button>
+            </div>
+        </section>
+    </main>
+
+    <script type="module" src="/assign-ticket.js"></script>
+</body>
+</html>

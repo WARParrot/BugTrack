@@ -13,6 +13,7 @@ public sealed class TicketService : ITicketService
     private readonly ITicketEventRepository _events;
     private readonly IReleaseRepository _releases;
     private readonly INotificationService _notifications;
+    private readonly INotificationRepository _notificationRepo;
 
     private readonly IProjectRepository _projects;
     private readonly IUserRepository _users;
@@ -23,6 +24,7 @@ public sealed class TicketService : ITicketService
         ITicketEventRepository events,
         IReleaseRepository releases,
         INotificationService notifications,
+        INotificationRepository notificationRepo,
         IProjectRepository projects,
         IUserRepository users,
         ITransactions transactions)
@@ -31,6 +33,7 @@ public sealed class TicketService : ITicketService
         _events = events;
         _releases = releases;
         _notifications = notifications;
+        _notificationRepo = notificationRepo;
         _projects = projects;
         _users = users;
         _transactions = transactions;
@@ -132,6 +135,36 @@ public sealed class TicketService : ITicketService
         return await PersistTransitionAsync(ticket, manager, TicketEventType.ARCHIVED, null, ct);
     }
 
+    public async Task<TicketDto> RestoreTicketAsync(Guid ticketId, Guid managerId, CancellationToken ct = default)
+    {
+        var (ticket, manager) = await LoadAsync(ticketId, managerId, ct);
+        ticket.Restore(manager);
+        return await PersistTransitionAsync(ticket, manager, TicketEventType.RESTORED, null, ct);
+    }
+
+    public async Task DeleteTicketAsync(Guid ticketId, Guid managerId, CancellationToken ct = default)
+    {
+        var (ticket, actor) = await LoadAsync(ticketId, managerId, ct);
+        Guard.Ensure(
+            ticket.Project.Members.Any(m => m.User.Id == actor.Id && m.HasRole(Role.PROJECT_MANAGER)),
+            "Требуется менеджер",
+            DomainErrorKind.Forbidden);
+        Guard.Ensure(
+            ticket.Status is TicketStatus.CLOSED or TicketStatus.ARCHIVED,
+            "Удалить можно закрытый или архивный тикет",
+            DomainErrorKind.Conflict);
+
+        var events = await _events.FindByTicketAsync(ticket, ct);
+        await _transactions.RunAsync(async () =>
+        {
+            foreach (var notification in await _notificationRepo.FindByTicketAsync(ticket, ct))
+                await _notificationRepo.DeleteAsync(notification, ct);
+            foreach (var e in events)
+                await _events.DeleteAsync(e, ct);
+            await _tickets.DeleteAsync(ticket, ct);
+        }, ct);
+    }
+
     public async Task<TicketDto> SetDeadlineAsync(Guid ticketId, Guid actorId, DateTimeOffset deadline, CancellationToken ct = default)
     {
         var (ticket, _) = await LoadManagedAsync(ticketId, actorId, ct);
@@ -215,6 +248,7 @@ public sealed class TicketService : ITicketService
             TicketEventType.REOPENED => $"Тикет {code} возвращён на доработку",
             TicketEventType.CLOSED => $"Тикет {code} закрыт",
             TicketEventType.ARCHIVED => $"Тикет {code} перемещён в архив",
+            TicketEventType.RESTORED => $"Тикет {code} восстановлен из архива",
             _ => $"Обновление тикета {code}",
         };
 

@@ -23,4 +23,10 @@ public sealed class NotificationRepository : EfRepository<Notification>, INotifi
             .OrderByDescending(n => n.CreatedAt)
             .ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<Notification>> FindByTicketAsync(Ticket ticket, CancellationToken ct = default)
+    {
+        var ticketId = ticket.Id;
+        return await Query.Where(n => n.Ticket != null && n.Ticket.Id == ticketId).ToListAsync(ct);
+    }
 }

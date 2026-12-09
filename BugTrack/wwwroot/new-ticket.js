@@ -58,6 +58,80 @@ fileInput.addEventListener("change", () => {
     fileInput.value = "";
 });
 
+// Выбор приоритета (макет 61_r21c1): список P1–P4 в диалоге.
+const PRIORITIES = [
+    { code: "CRITICAL", label: "P1 · Критический" },
+    { code: "HIGH", label: "P2 · Высокий" },
+    { code: "MEDIUM", label: "P3 · Средний" },
+    { code: "LOW", label: "P4 · Низкий" },
+];
+
+function currentPriority() {
+    return PRIORITIES.find((p) => p.code === document.getElementById("priority").value) ?? PRIORITIES[1];
+}
+
+function renderPriorityPicker() {
+    const chosen = document.getElementById("priority").value;
+    const list = document.createElement("div");
+    list.className = "assign-card pick-card";
+
+    for (const p of PRIORITIES) {
+        const row = document.createElement("div");
+        row.className = "pick-row";
+
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = "priorityChoice";
+        radio.value = p.code;
+        radio.checked = p.code === chosen;
+        radio.addEventListener("change", () => {
+            for (const other of list.querySelectorAll(".pick-row")) {
+                other.classList.toggle("selected", other.contains(radio) && radio.checked);
+            }
+        });
+
+        const label = document.createElement("label");
+        label.className = "pick-name";
+        label.textContent = p.label;
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn btn-primary";
+        const shortCode = { CRITICAL: "P1", HIGH: "P2", MEDIUM: "P3", LOW: "P4" }[p.code];
+        btn.textContent = `Выбрать ${shortCode}`;
+        btn.hidden = p.code !== chosen;
+        radio.addEventListener("change", () => {
+            btn.hidden = !radio.checked;
+        });
+        btn.addEventListener("click", () => {
+            document.getElementById("priority").value = p.code;
+            document.getElementById("priorityBtn").textContent = p.label;
+            document.getElementById("modalBackdrop").hidden = true;
+        });
+
+        row.append(radio, label, btn);
+        list.append(row);
+    }
+    return list;
+}
+
+document.getElementById("priorityBtn").addEventListener("click", () => {
+    const card = document.getElementById("modalCard");
+    card.replaceChildren(
+        Object.assign(document.createElement("h2"), { textContent: "Выбрать приоритет тикета" }),
+        Object.assign(document.createElement("p"), {
+            textContent: "Приоритет является обязательным полем тикета.",
+            className: "muted",
+        }),
+        renderPriorityPicker(),
+    );
+    document.getElementById("modalBackdrop").hidden = false;
+});
+
+document.getElementById("modalBackdrop").addEventListener("click", (e) => {
+    if (e.target === e.currentTarget) e.currentTarget.hidden = true;
+});
+
 async function submit() {
     alertEl.hidden = true;
     form.querySelector(".alert").hidden = true;

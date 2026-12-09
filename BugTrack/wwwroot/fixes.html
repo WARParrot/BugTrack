@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Исправления · BugTrack</title>
+    <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-left">
+            <a class="icon-btn" id="backLink" href="/projects.html" aria-label="Назад">&#8592;</a>
+            <a class="brand" href="/projects.html">BugTrack</a>
+            <span class="proj-pill" hidden></span>
+            <nav class="proj-nav">
+                <a data-project-tab="/project.html">Обзор</a>
+                <a data-project-tab="/queue.html">Очередь</a>
+                <a data-project-tab="/participants.html">Участники</a>
+                <a data-project-tab="/archive.html">Архив</a>
+            </nav>
+        </div>
+        <div class="topbar-right">
+            <a class="muted notif-link" href="/notifications.html">Уведомления</a>
+            <span class="role-chip badge" hidden></span>
+            <button type="button" class="avatar" aria-label="Профиль"
+                    onclick="location.assign('/profile.html')"></button>
+        </div>
+    </header>
+
+    <div class="layout">
+        <aside class="sidebar" id="sidebar"></aside>
+        <main class="content">
+            <div class="page-head">
+                <div>
+                    <h1>Очередь исправлений</h1>
+                    <p class="muted" id="ticketCount"></p>
+                </div>
+            </div>
+
+            <div class="alert" role="alert" hidden id="alert"></div>
+
+            <div class="card">
+                <p class="muted" id="status">Загрузка…</p>
+                <table hidden>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Название</th>
+                            <th>Статус</th>
+                            <th>Приоритет</th>
+                            <th>Исполнитель</th>
+                            <th>MR</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <script type="module">
+        import { ApiError, initProjectPage, showError } from "/app.js";
+        import { loadTickets, renderQueueSidebar } from "/queue-sidebar.js";
+
+        const STATUS_LABELS = {
+            OPEN: "OPEN",
+            IN_PROGRESS: "IN PROGRESS",
+            READY_FOR_REVIEW: "REVIEW",
+            REOPENED: "REOPENED",
+            CLOSED: "CLOSED",
+            ARCHIVED: "ARCHIVED",
+        };
+
+        initProjectPage().then(async (ctx) => {
+            if (!ctx) return;
+            const { me, project } = ctx;
+            const alertEl = document.getElementById("alert");
+            const statusEl = document.getElementById("status");
+            const table = document.querySelector("table");
+            const tbody = table.querySelector("tbody");
+
+            document.getElementById("backLink").href = `/queue.html?id=${project.id}`;
+
+            try {
+                const tickets = await loadTickets(project.id);
+                const fixes = tickets.filter((t) => t.mergeRequestUrl);
+                const inReview = fixes.filter((t) => t.status === "READY_FOR_REVIEW");
+                const list = inReview.length > 0 ? inReview : fixes;
+
+                renderQueueSidebar(document.getElementById("sidebar"), tickets, project.id, me);
+
+                document.querySelector("h1").textContent = `Очередь исправлений · ${project.name}`;
+                const n = list.length;
+                document.getElementById("ticketCount").textContent =
+                    `${n} ${n % 10 === 1 && n % 100 !== 11 ? "тикет" : "тикета"} с Merge Request`;
+
+                if (list.length === 0) {
+                    statusEl.textContent = "Тикетов с исправлениями нет.";
+                } else {
+                    tbody.replaceChildren(...list.map(row));
+                    table.hidden = false;
+                    statusEl.hidden = true;
+                }
+            } catch (e) {
+                statusEl.hidden = true;
+                showError(alertEl, e instanceof ApiError ? e.message : "Не удалось загрузить исправления");
+            }
+
+            function row(t) {
+                const tr = document.createElement("tr");
+                const cells = [
+                    t.id.split("-")[0].toUpperCase(),
+                    t.title,
+                    STATUS_LABELS[t.status] ?? t.status,
+                    t.priority,
+                    t.assignee?.fullName ?? "Не назначен",
+                    t.mergeRequestUrl,
+                ];
+                cells.forEach((text, i) => {
+                    const td = document.createElement("td");
+                    if (i === 2) td.className = `t-status s-${t.status}`;
+                    if (i === 3) td.className = `t-prio p-${t.priority}`;
+                    if (i === 5) {
+                        const a = document.createElement("a");
+                        a.href = text;
+                        a.target = "_blank";
+                        a.rel = "noopener";
+                        a.textContent = "MR";
+                        td.append(a);
+                    } else {
+                        td.textContent = text;
+                    }
+                    tr.append(td);
+                });
+                return tr;
+            }
+        });
+    </script>
+</body>
+</html>

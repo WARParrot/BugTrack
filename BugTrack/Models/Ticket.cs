@@ -160,6 +160,17 @@ public class Ticket : Entity
         Touch();
     }
 
+    public void Restore(User manager)
+    {
+        RequireRole(manager, Role.PROJECT_MANAGER);
+        Guard.Ensure(
+            Status == TicketStatus.ARCHIVED,
+            "Восстановить можно архивный тикет",
+            DomainErrorKind.Conflict);
+        Status = TicketStatus.CLOSED;
+        Touch();
+    }
+
     public void SetRelease(Release release)
     {
         RequireNotArchived();
@@ -211,7 +222,7 @@ public class Ticket : Entity
         var comment = _comments.FirstOrDefault(c => c.Id == commentId);
         Guard.Found(comment, "Комментарий не найден в тикете");
         Guard.Ensure(
-            comment.Author.Id == actor.Id,
+            comment.Author.Id == actor.Id || CanModerate(actor),
             "Удалять можно только свои комментарии",
             DomainErrorKind.Forbidden);
         var parent = comment.Parent;
@@ -230,6 +241,10 @@ public class Ticket : Entity
         Touch();
         return comment;
     }
+
+    private bool CanModerate(User actor) =>
+        actor.IsAdmin
+        || Project.Members.Any(m => m.User.Id == actor.Id && m.HasRole(Role.PROJECT_MANAGER));
 
     public Attachment AddAttachment(User uploader, AttachmentType type, string url)
     {

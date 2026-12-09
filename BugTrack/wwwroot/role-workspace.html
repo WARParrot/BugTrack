@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Рабочий экран · BugTrack</title>
+    <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-left">
+            <a class="icon-btn" id="backLink" href="/projects.html" aria-label="Назад">&#8592;</a>
+            <a class="brand" href="/projects.html">BugTrack</a>
+            <span class="proj-pill" hidden></span>
+            <nav class="proj-nav">
+                <a data-project-tab="/project.html">Обзор</a>
+                <a data-project-tab="/queue.html">Очередь</a>
+                <a data-project-tab="/participants.html">Участники</a>
+                <a data-project-tab="/archive.html">Архив</a>
+            </nav>
+        </div>
+        <div class="topbar-right">
+            <a class="muted notif-link" href="/notifications.html">Уведомления</a>
+            <span class="role-chip badge" hidden></span>
+            <span class="badge ws-role-chip" id="wsRoleChip" hidden></span>
+            <button type="button" class="avatar" aria-label="Профиль"
+                    onclick="location.assign('/profile.html')"></button>
+        </div>
+    </header>
+
+    <div class="layout">
+        <aside class="sidebar" id="sidebar"></aside>
+        <main class="content">
+            <div class="page-head">
+                <div>
+                    <h1>Рабочий экран</h1>
+                    <p class="muted" id="wsMeta"></p>
+                </div>
+            </div>
+
+            <div class="alert" role="alert" hidden id="alert"></div>
+
+            <section class="card ws-card" id="wsCard" hidden>
+                <h2 id="wsTitle"></h2>
+                <p class="ws-meta" id="wsStatus"></p>
+                <p class="ws-meta" id="wsProps"></p>
+
+                <div class="ws-actions" id="wsActions"></div>
+
+                <h3>Комментарии · <span id="wsCommentCount">0</span></h3>
+                <div id="wsComments"></div>
+
+                <form id="wsCommentForm" class="card comment-form">
+                    <div class="alert" role="alert" hidden></div>
+                    <textarea id="wsCommentText" rows="3" required
+                              placeholder="Ответить или добавить комментарий&hellip;" maxlength="5000"></textarea>
+                    <div class="comment-form-actions">
+                        <button type="submit" class="btn btn-primary">Отправить</button>
+                    </div>
+                </form>
+            </section>
+
+            <div class="modal-backdrop" id="modalBackdrop" hidden>
+                <div class="modal-card" role="dialog" aria-modal="true" id="modalCard"></div>
+            </div>
+        </main>
+    </div>
+
+    <script type="module" src="/role-workspace.js"></script>
+</body>
+</html>

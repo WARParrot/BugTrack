@@ -11,4 +11,5 @@ public enum TicketEventType
     REOPENED,
     CLOSED,
     ARCHIVED,
+    RESTORED,
 }

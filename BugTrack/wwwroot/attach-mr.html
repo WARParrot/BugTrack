@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Прикрепить Merge Request · BugTrack</title>
+    <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-left">
+            <a class="icon-btn" id="backLink" href="/projects.html" aria-label="Назад">&#8592;</a>
+            <a class="brand" href="/projects.html">BugTrack</a>
+            <span class="proj-pill" hidden></span>
+            <nav class="proj-nav">
+                <a data-project-tab="/project.html">Обзор</a>
+                <a data-project-tab="/queue.html" class="active">Очередь</a>
+                <a data-project-tab="/participants.html">Участники</a>
+                <a data-project-tab="/archive.html">Архив</a>
+            </nav>
+        </div>
+        <div class="topbar-right">
+            <a class="muted notif-link" href="/notifications.html">Уведомления</a>
+            <span class="role-chip badge" hidden></span>
+            <button type="button" class="avatar" aria-label="Профиль"
+                    onclick="location.assign('/profile.html')"></button>
+        </div>
+    </header>
+
+    <div class="layout">
+        <aside class="sidebar" id="sidebar"></aside>
+        <main class="content">
+            <div class="page-head form-head">
+                <div>
+                    <h1>Прикрепить Merge Request</h1>
+                    <p class="muted" id="pageHint"></p>
+                </div>
+                <div class="form-head-actions">
+                    <a class="btn" id="cancelBtn" href="/queue.html">Отмена</a>
+                    <button type="submit" form="mrForm" class="btn btn-primary" id="saveBtn">Сохранить MR</button>
+                </div>
+            </div>
+
+            <div class="alert" role="alert" hidden id="alert"></div>
+
+            <form id="mrForm" class="card form-card mr-page-form">
+                <div class="alert" role="alert" hidden></div>
+
+                <label for="mrUrl">URL Merge Request *</label>
+                <input type="url" id="mrUrl" name="url" required maxlength="2048" autocomplete="off"
+                       placeholder="https://git.example.org/repo/-/merge_requests/1">
+
+                <p class="mr-existing" id="mrExisting" hidden></p>
+
+                <div class="mr-page-actions">
+                    <button type="submit" class="btn btn-primary" id="submitBtn">Сохранить MR</button>
+                    <button type="button" class="btn" id="submitFixBtn" hidden>Сохранить и передать на проверку</button>
+                </div>
+            </form>
+        </main>
+    </div>
+
+    <script type="module">
+        import { api, ApiError, initProjectPage, showError } from "/app.js";
+        import { loadTickets, renderQueueSidebar } from "/queue-sidebar.js";
+
+        initProjectPage().then(async (ctx) => {
+            if (!ctx) return;
+            const { me, project, role } = ctx;
+            const params = new URLSearchParams(location.search);
+            const ticketId = params.get("ticket");
+            const submitAfterSave = params.get("submit") === "1";
+            const alertEl = document.getElementById("alert");
+            const form = document.getElementById("mrForm");
+            const formAlert = form.querySelector(".alert");
+            const urlInput = document.getElementById("mrUrl");
+            const existingEl = document.getElementById("mrExisting");
+            const submitFixBtn = document.getElementById("submitFixBtn");
+
+            if (role !== "DEVELOPER") {
+                showError(alertEl, "Merge Request прикрепляет исполнитель тикета");
+                return;
+            }
+
+            const queueUrl = `/queue.html?id=${project.id}`;
+            const backToTicket = `/ticket.html?id=${ticketId}`;
+            document.getElementById("backLink").href = queueUrl;
+            document.getElementById("cancelBtn").href = backToTicket;
+
+            try {
+                renderQueueSidebar(document.getElementById("sidebar"), await loadTickets(project.id), project.id, me, ticketId);
+            } catch {
+                // боковая панель второстепенна
+            }
+
+            try {
+                const { ticket } = await api(`/tickets/${ticketId}`);
+                document.getElementById("pageHint").textContent =
+                    `Тикет ${ticket.id.slice(0, 8).toUpperCase()} «${ticket.title}»`;
+
+                if (ticket.mergeRequestUrl) {
+                    const a = document.createElement("a");
+                    a.href = ticket.mergeRequestUrl;
+                    a.target = "_blank";
+                    a.rel = "noopener";
+                    a.textContent = ticket.mergeRequestUrl;
+                    existingEl.replaceChildren("Текущий MR: ", a);
+                    existingEl.hidden = false;
+                }
+
+                if (ticket.status === "IN_PROGRESS") {
+                    submitFixBtn.hidden = false;
+                }
+            } catch (e) {
+                showError(alertEl, e instanceof ApiError ? e.message : "Не удалось загрузить тикет");
+                return;
+            }
+
+            async function save(url) {
+                await api(`/tickets/${ticketId}/merge-request`, { method: "POST", body: { url } });
+            }
+
+            form.addEventListener("submit", (event) => {
+                event.preventDefault();
+                submit(save(urlInput.value.trim()));
+            });
+
+            submitFixBtn.addEventListener("click", () => {
+                submit(save(urlInput.value.trim()).then(async () => {
+                    await api(`/tickets/${ticketId}/submit-fix`, {
+                        method: "POST",
+                        body: { url: urlInput.value.trim() },
+                    });
+                }));
+            });
+
+            async function submit(promise) {
+                alertEl.hidden = true;
+                formAlert.hidden = true;
+                document.getElementById("saveBtn").disabled = true;
+                submitFixBtn.disabled = true;
+                try {
+                    await promise;
+                    location.assign(submitAfterSave
+                        ? `/fix-sent.html?id=${project.id}&ticket=${ticketId}`
+                        : backToTicket);
+                } catch (e) {
+                    showError(formAlert, e instanceof ApiError ? e.message : "Не удалось сохранить MR");
+                    document.getElementById("saveBtn").disabled = false;
+                    submitFixBtn.disabled = false;
+                }
+            }
+        });
+    </script>
+</body>
+</html>
