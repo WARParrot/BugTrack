@@ -13,6 +13,8 @@ const attachList = document.getElementById("attachList");
 const pickedFiles = [];
 const uploads = [];
 let project = null;
+const MAX_FILE_SIZE_MB = 10;
+const MAX_FILE_SIZE = MAX_FILE_SIZE_MB * 1024 * 1024;
 
 async function uploadFile(file) {
     const body = new FormData();
@@ -61,7 +63,19 @@ function renderFiles() {
 }
 
 function pickFiles(files) {
-    for (const file of files) pickedFiles.push(file);
+    const tooLarge = [];
+    for (const file of files) {
+        if (file.size > MAX_FILE_SIZE) {
+            tooLarge.push(file.name);
+            continue;
+        }
+        pickedFiles.push(file);
+    }
+    if (tooLarge.length > 0) {
+        const alert = form.querySelector(".alert");
+        alert.hidden = false;
+        alert.textContent = `Файлы больше ${MAX_FILE_SIZE_MB} МБ не прикреплены: ${tooLarge.join(", ")}`;
+    }
     renderFiles();
 }
 
