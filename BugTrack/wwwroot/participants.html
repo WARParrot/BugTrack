@@ -250,19 +250,15 @@
         if (ctx) {
             canManage = ctx.role === MANAGER;
 
-            if (ctx.role !== MANAGER) {
-                location.replace(`/project.html?id=${ctx.project.id}`);
-            } else {
-                document.getElementById("title").textContent = `Участники проекта ${ctx.project.name}`;
-                addBtn.hidden = false;
-                showResultBanner();
+            document.getElementById("title").textContent = `Участники проекта ${ctx.project.name}`;
+            addBtn.hidden = !canManage;
+            showResultBanner();
 
-                try {
-                    render();
-                } catch (e) {
-                    statusEl.hidden = true;
-                    showError(alertEl, e instanceof ApiError ? e.message : "Не удалось загрузить участников");
-                }
+            try {
+                render();
+            } catch (e) {
+                statusEl.hidden = true;
+                showError(alertEl, e instanceof ApiError ? e.message : "Не удалось загрузить участников");
             }
         }
     </script>
