@@ -127,7 +127,7 @@ function renderPriorityPicker() {
         btn.className = "btn btn-primary";
         const shortCode = { CRITICAL: "P1", HIGH: "P2", MEDIUM: "P3", LOW: "P4" }[p.code];
         btn.textContent = `Выбрать ${shortCode}`;
-        btn.hidden = p.code !== chosen;
+        btn.hidden = !radio.checked;;
         radio.addEventListener("change", () => {
             btn.hidden = !radio.checked;
         });
