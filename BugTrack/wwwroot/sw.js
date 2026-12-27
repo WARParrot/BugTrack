@@ -4,7 +4,7 @@
  *  - навигации (HTML)  : network-first, офлайн -> кэш -> /offline.html
  *  - статика (css/js/img/manifest): stale-while-revalidate
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const STATIC_CACHE = `bt-static-${VERSION}`;
 const PAGE_CACHE = `bt-pages-${VERSION}`;
 const OFFLINE_URL = "/offline.html";
