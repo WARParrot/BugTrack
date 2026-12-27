@@ -7,6 +7,7 @@ const FILTERS = [
     { label: "Все активные", query: "", count: (t) => isActive(t) },
     { label: "Пересмотренные", query: "&status=REOPENED", count: (t) => t.status === "REOPENED" },
     { label: "Исправления", query: "&status=READY_FOR_REVIEW&fixed=1", count: (t) => t.status === "READY_FOR_REVIEW" && Boolean(t.mergeRequestUrl), href: "fixes.html" },
+    { label: "Закрытые", query: "&status=CLOSED", count: (t) => t.status === "CLOSED" },
     { label: "Архив", query: "&status=ARCHIVED", count: (t) => t.status === "ARCHIVED" },
 ];
 
