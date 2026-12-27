@@ -1,14 +1,16 @@
 
 import { api } from "/app.js";
 
+export const SIDEBAR_PAGE_SIZE = 25;
+
 const FILTERS = [
-    { label: "Назначенные мне", query: "&assigned=1", count: (t, me) => t.assignee?.id === me.id },
-    { label: "Ожидают проверки", query: "&status=READY_FOR_REVIEW", count: (t) => t.status === "READY_FOR_REVIEW" },
-    { label: "Все активные", query: "", count: (t) => isActive(t) },
-    { label: "Пересмотренные", query: "&status=REOPENED", count: (t) => t.status === "REOPENED" },
-    { label: "Исправления", query: "&status=READY_FOR_REVIEW&fixed=1", count: (t) => t.status === "READY_FOR_REVIEW" && Boolean(t.mergeRequestUrl), href: "fixes.html" },
-    { label: "Закрытые", query: "&status=CLOSED", count: (t) => t.status === "CLOSED" },
-    { label: "Архив", query: "&status=ARCHIVED", count: (t) => t.status === "ARCHIVED" },
+    { label: "Назначенные мне", query: "&assigned=1", count: (t, me) => t.assignee?.id === me.id, assignedToMe: true },
+    { label: "Ожидают проверки", query: "&status=READY_FOR_REVIEW", count: (t) => t.status === "READY_FOR_REVIEW", statuses: ["READY_FOR_REVIEW"] },
+    { label: "Все активные", query: "", count: (t) => isActive(t), statuses: ["OPEN", "IN_PROGRESS", "READY_FOR_REVIEW", "REOPENED"] },
+    { label: "Пересмотренные", query: "&status=REOPENED", count: (t) => t.status === "REOPENED", statuses: ["REOPENED"] },
+    { label: "Исправления", query: "&status=READY_FOR_REVIEW&fixed=1", count: (t) => t.status === "READY_FOR_REVIEW" && Boolean(t.mergeRequestUrl), href: "fixes.html", withMr: true },
+    { label: "Закрытые", query: "&status=CLOSED", count: (t) => t.status === "CLOSED", statuses: ["CLOSED"] },
+    { label: "Архив", query: "&status=ARCHIVED", count: (t) => t.status === "ARCHIVED", statuses: ["ARCHIVED"] },
 ];
 
 const STATUS_LABELS = {
@@ -38,6 +40,12 @@ function filterRow(label, count, projectId, query, href = "queue.html") {
     return a;
 }
 
+function filterCount(f, counts, me) {
+    if (f.assignedToMe) return counts.assignedToMe ?? 0;
+    if (f.withMr) return counts.readyForReviewWithMr ?? 0;
+    return f.statuses.reduce((sum, s) => sum + (counts[s] ?? 0), 0);
+}
+
 function previewCard(ticket, isActiveItem = false) {
     const card = el("a", isActiveItem ? "queue-item active" : "queue-item");
     card.href = `/ticket.html?id=${ticket.id}`;
@@ -61,27 +69,40 @@ function previewCard(ticket, isActiveItem = false) {
     return card;
 }
 
-export function renderQueueSidebar(container, tickets, projectId, me, selectedTicketId = null) {
+export function renderQueueSidebar(container, tickets, projectId, me, selectedTicketId = null, options = {}) {
     container.replaceChildren();
 
     const heading = el("h2", null, "Очереди");
 
+    const counts = options.counts;
     const filters = el("div");
     filters.id = "queueFilters";
     for (const f of FILTERS) {
-        if (f.count(tickets[0], me) === undefined) continue;
-        
-        filters.append(filterRow(f.label, tickets.filter((t) => f.count(t, me)).length, projectId, f.query, f.href));
+        const count = counts ? filterCount(f, counts, me) : tickets.filter((t) => f.count(t, me)).length;
+        filters.append(filterRow(f.label, count, projectId, f.query, f.href));
     }
 
     const active = tickets.filter(isActive);
-    const countHeading = el("p", "side-count", `Активные тикеты: ${active.length}`);
+    const activeCount = counts
+        ? FILTERS[2].statuses.reduce((sum, s) => sum + (counts[s] ?? 0), 0)
+        : active.length;
+    const countHeading = el("p", "side-count", `Активные тикеты: ${activeCount}`);
 
     const nav = el("div");
     nav.id = "queueNav";
     for (const ticket of active) nav.append(previewCard(ticket, ticket.id === selectedTicketId));
 
-    container.append(heading, newTicketBtn(projectId), filters, countHeading, nav);
+    const parts = [heading, newTicketBtn(projectId), filters, countHeading, nav];
+
+    if (options.hasMore) {
+        const moreBtn = el("button", "side-btn side-more");
+        moreBtn.type = "button";
+        moreBtn.textContent = "Показать ещё";
+        moreBtn.addEventListener("click", () => options.onLoadMore?.(moreBtn));
+        parts.push(moreBtn);
+    }
+
+    container.append(...parts);
 }
 
 function newTicketBtn(projectId) {
@@ -93,4 +114,53 @@ function newTicketBtn(projectId) {
 export async function loadTickets(projectId) {
     const { tickets } = await api(`/projects/${projectId}/tickets`);
     return tickets;
+}
+
+export async function loadTicketCounts(projectId) {
+    const { counts } = await api(`/projects/${projectId}/tickets/counts`);
+    return counts ?? {};
+}
+
+export async function loadTicketsPage(projectId, page = 1, pageSize = SIDEBAR_PAGE_SIZE, filters = {}) {
+    const params = new URLSearchParams({ pageSize: String(pageSize) });
+    if (filters.status) params.set("status", filters.status);
+    if (filters.assigned) params.set("assigned", "true");
+    if (filters.fixed) params.set("fixedOnly", "true");
+    return await api(`/projects/${projectId}/tickets/page/${page}?${params}`);
+}
+
+// Загружает счетчики очередей и активные тикеты постранично; кнопка
+// «Показать ещё» догружает следующую страницу вместо полного списка.
+export async function initQueueSidebar(container, projectId, me, selectedTicketId = null) {
+    let page = 1;
+    let tickets = [];
+    let total = 0;
+    let counts = {};
+
+    function render() {
+        renderQueueSidebar(container, tickets, projectId, me, selectedTicketId, {
+            counts,
+            hasMore: tickets.length < total,
+            onLoadMore: async (btn) => {
+                btn.disabled = true;
+                try {
+                    const { tickets: next } = await loadTicketsPage(projectId, page + 1);
+                    tickets.push(...next);
+                    page += 1;
+                    render();
+                } catch {
+                    btn.disabled = false;
+                }
+            },
+        });
+    }
+
+    const [loadedCounts, paged] = await Promise.all([
+        loadTicketCounts(projectId),
+        loadTicketsPage(projectId, page),
+    ]);
+    counts = loadedCounts;
+    tickets = paged.tickets;
+    total = paged.total;
+    render();
 }

@@ -16,6 +16,17 @@ public sealed class TicketsController : ApiControllerBase
     public async Task<ActionResult<TicketsResponse>> List(Guid projectId, CancellationToken ct) =>
         new TicketsResponse(await _tickets.ListAsync(projectId, CurrentUserId, ct));
 
+    [HttpGet("projects/{projectId}/tickets/page/{page:int}")]
+    public async Task<ActionResult<PagedTicketsResponse>> ListPaged(
+        Guid projectId, int page, [FromQuery] int? pageSize, [FromQuery] string? status,
+        [FromQuery] bool? assigned, [FromQuery] bool? fixedOnly, CancellationToken ct) =>
+        new PagedTicketsResponse(await _tickets.ListPagedAsync(
+            projectId, CurrentUserId, page, pageSize ?? 25, status, assigned, fixedOnly, ct));
+
+    [HttpGet("projects/{projectId}/tickets/counts")]
+    public async Task<ActionResult<TicketCountsResponse>> Counts(Guid projectId, CancellationToken ct) =>
+        new TicketCountsResponse(await _tickets.CountByStatusAsync(projectId, CurrentUserId, ct));
+
     [HttpPost("projects/{projectId}/tickets")]
     public async Task<ActionResult<TicketResponse>> Create(Guid projectId, CreateTicketRequest request, CancellationToken ct)
     {

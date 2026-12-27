@@ -1,4 +1,5 @@
 using BugTrack.DTO;
+using BugTrack.DTO.Responses;
 using BugTrack.Models;
 using BugTrack.Models.Enums;
 
@@ -10,7 +11,14 @@ public interface ITicketService
         Guid projectId, Guid reporterId, string title, string description,
         TicketPriority priority, string? stepsToReproduce, CancellationToken ct = default);
 
+    Task<PagedTicketsDto> ListPagedAsync(
+        Guid projectId, Guid actorId, int page, int pageSize,
+        string? status = null, bool? assignedToMe = null, bool? fixedOnly = null,
+        CancellationToken ct = default);
+
     Task<IReadOnlyList<TicketDto>> ListAsync(Guid projectId, Guid actorId, CancellationToken ct = default);
+
+    Task<IReadOnlyDictionary<string, int>> CountByStatusAsync(Guid projectId, Guid actorId, CancellationToken ct = default);
 
     Task<TicketDto> GetAsync(Guid ticketId, Guid actorId, CancellationToken ct = default);
 

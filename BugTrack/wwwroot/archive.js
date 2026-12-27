@@ -1,6 +1,6 @@
 
 import { api, ApiError, initProjectPage, showError } from "/app.js";
-import { loadTickets, renderQueueSidebar } from "/queue-sidebar.js";
+import { loadTicketCounts, loadTicketsPage, renderQueueSidebar } from "/queue-sidebar.js";
 
 const STATUS_LABELS = {
     OPEN: "OPEN",
@@ -24,17 +24,20 @@ initProjectPage().then(async (ctx) => {
     const tbody = table.querySelector("tbody");
     const titleEl = document.getElementById("title");
 
+    const params = new URLSearchParams(location.search);
+    const tab = params.get("tab") === "CLOSED" ? "CLOSED" : "ARCHIVED";
     try {
+        const [{ tickets }, counts] = await Promise.all([
+            loadTicketsPage(project.id, 1, 50, { status: tab }),
+            loadTicketCounts(project.id),
+        ]);
         renderQueueSidebar(
             document.getElementById("sidebar"),
-            await loadTickets(project.id),
-            project.id, me,
+            tickets,
+            project.id, me, null, { counts },
         );
     } catch {
     }
-
-    const params = new URLSearchParams(location.search);
-    const tab = params.get("tab") === "CLOSED" ? "CLOSED" : "ARCHIVED";
     for (const link of document.querySelectorAll("#archiveTabs [data-tab]")) {
         link.classList.toggle("active", link.dataset.tab === tab);
         link.href = `/archive.html?id=${project.id}&tab=${link.dataset.tab}`;
@@ -46,9 +49,8 @@ initProjectPage().then(async (ctx) => {
     const canRestore = role === "PROJECT_MANAGER" || me.isAdmin;
 
     try {
-        const tickets = await loadTickets(project.id);
+        const { tickets, total } = await loadTicketsPage(project.id, 1, 50, { status: tab });
         const list = tickets
-            .filter((t) => t.status === tab)
             .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
 
         if (list.length === 0) {
@@ -61,6 +63,13 @@ initProjectPage().then(async (ctx) => {
         tbody.replaceChildren(...list.map((t) => row(t, canRestore, project.id)));
         table.hidden = false;
         statusEl.hidden = true;
+        if (total > 50) {
+            const next = document.createElement("a");
+            next.className = "side-btn";
+            next.href = `/archive.html?id=${project.id}&tab=${tab}&page=2`;
+            next.textContent = "Следующая страница";
+            tbody.after(next);
+        }
     } catch (e) {
         statusEl.hidden = true;
         showError(alertEl, e instanceof ApiError ? e.message : "Не удалось загрузить архив");

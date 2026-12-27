@@ -67,7 +67,7 @@
 
     <script type="module">
         import { ApiError, initProjectPage, showError } from "/app.js";
-        import { isActive, loadTickets, renderQueueSidebar } from "/queue-sidebar.js";
+        import { loadTicketCounts, loadTicketsPage, renderQueueSidebar } from "/queue-sidebar.js";
 
         const ctx = await initProjectPage();
         if (ctx) {
@@ -117,18 +117,23 @@
             }
 
             try {
-                const tickets = await loadTickets(project.id);
+                const page = Number(params.get("page") ?? "1") || 1;
+                const pageSize = 50;
+                const filters = {
+                    status: params.get("status") ?? undefined,
+                    assigned: Boolean(params.get("assigned")),
+                    fixed: Boolean(params.get("fixed")),
+                };
+                const [{ tickets, total }, counts] = await Promise.all([
+                    loadTicketsPage(project.id, page, pageSize, filters),
+                    loadTicketCounts(project.id),
+                ]);
 
-                const status = params.get("status");
-                let list = status
-                    ? tickets.filter((t) => t.status === status)
-                    : tickets.filter(isActive);
-                if (params.get("assigned")) list = list.filter((t) => t.assignee?.id === me.id);
-                if (params.get("fixed")) list = list.filter((t) => t.mergeRequestUrl);
+                const list = tickets;
 
-                renderQueueSidebar(document.getElementById("sidebar"), tickets, project.id, me);
+                renderQueueSidebar(document.getElementById("sidebar"), tickets, project.id, me, null, { counts });
 
-                titleEl.textContent = status ? `Очередь · ${project.name}` : "Очередь тикетов";
+                titleEl.textContent = params.get("status") ? `Очередь · ${project.name}` : "Очередь тикетов";
                 const n = list.length;
                 countEl.textContent = `${n} ${n % 10 === 1 && n % 100 !== 11 ? "тикет" : "тикета"}`;
 
@@ -138,6 +143,16 @@
                     tbody.replaceChildren(...list.map(row));
                     table.hidden = false;
                     statusEl.hidden = true;
+                }
+
+                if (page * pageSize < total) {
+                    const older = document.createElement("a");
+                    older.className = "side-btn";
+                    const nextParams = new URLSearchParams(params);
+                    nextParams.set("page", String(page + 1));
+                    older.href = `/queue.html?${nextParams}`;
+                    older.textContent = "Следующая страница";
+                    countEl.after(older);
                 }
             } catch (e) {
                 statusEl.hidden = true;

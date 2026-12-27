@@ -1,6 +1,6 @@
 
 import { api, ApiError, initProjectPage, showError } from "/app.js";
-import { loadTickets, renderQueueSidebar } from "/queue-sidebar.js";
+import { initQueueSidebar } from "/queue-sidebar.js";
 
 initProjectPage().then(async (ctx) => {
     if (!ctx) return;
@@ -29,11 +29,7 @@ initProjectPage().then(async (ctx) => {
         document.getElementById("reasonText").textContent =
             reopenEvent?.note ?? "Причина не указана";
 
-        renderQueueSidebar(
-            document.getElementById("sidebar"),
-            await loadTickets(project.id),
-            project.id, me, ticketId,
-        );
+        await initQueueSidebar(document.getElementById("sidebar"), project.id, me, ticketId);
     } catch (e) {
         showError(alertEl, e instanceof ApiError ? e.message : "Не удалось загрузить тикет");
     }

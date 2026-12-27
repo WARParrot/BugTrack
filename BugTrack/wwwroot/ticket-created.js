@@ -1,6 +1,6 @@
 
 import { api, ApiError, initProjectPage, showError } from "/app.js";
-import { loadTickets, renderQueueSidebar } from "/queue-sidebar.js";
+import { initQueueSidebar } from "/queue-sidebar.js";
 
 const alertEl = document.getElementById("alert");
 
@@ -32,9 +32,8 @@ initProjectPage().then((ctx) => {
             document.getElementById("metaLine").textContent =
                 `Автор: ${ticket.reporter.fullName} · Приоритет: ${PRIO_CODES[ticket.priority] ?? ticket.priority}`;
 
-            return loadTickets(projectId);
+            return initQueueSidebar(document.getElementById("sidebar"), projectId, ctx.me, ticketId);
         })
-        .then((tickets) => renderQueueSidebar(document.getElementById("sidebar"), tickets, projectId, ctx.me, ticketId))
         .catch((e) => {
             showError(alertEl, e instanceof ApiError ? e.message : "Не удалось загрузить тикет");
         });

@@ -81,7 +81,7 @@
 
     <script type="module">
         import { ApiError, initProjectPage, showError } from "/app.js";
-        import { isActive, loadTickets, renderQueueSidebar } from "/queue-sidebar.js";
+        import { loadTicketCounts, loadTicketsPage, renderQueueSidebar } from "/queue-sidebar.js";
 
         const STATUS_IDS = {
             OPEN: "c-open",
@@ -103,23 +103,27 @@
 
             const alertEl = document.getElementById("alert");
             try {
-                const tickets = await loadTickets(project.id);
+                const [{ tickets, total }, counts] = await Promise.all([
+                    loadTicketsPage(project.id, 1, 50),
+                    loadTicketCounts(project.id),
+                ]);
 
-                const countBy = (status) => tickets.filter((t) => t.status === status).length;
                 for (const [status, cellId] of Object.entries(STATUS_IDS)) {
-                    document.getElementById(cellId).textContent = String(countBy(status));
+                    document.getElementById(cellId).textContent = String(counts[status] ?? 0);
                 }
 
-                const active = tickets.filter(isActive);
+                const active = tickets.filter((t) => t.status !== "CLOSED" && t.status !== "ARCHIVED");
                 const nearest = active
                     .filter((t) => t.deadline)
                     .sort((a, b) => new Date(a.deadline) - new Date(b.deadline))[0];
 
-                renderQueueSidebar(document.getElementById("sidebar"), tickets, project.id, me);
+                renderQueueSidebar(document.getElementById("sidebar"), tickets, project.id, me, null, { counts });
 
-                const activeCount = tickets.filter(isActive).length;
-                const openCount = tickets.filter((t) => t.status === "OPEN").length;
-                const reviewCount = tickets.filter((t) => t.status === "READY_FOR_REVIEW").length;
+                const activeCount = Object.entries(counts)
+                    .filter(([s]) => s !== "CLOSED" && s !== "ARCHIVED")
+                    .reduce((sum, [, v]) => sum + v, 0);
+                const openCount = counts.OPEN ?? 0;
+                const reviewCount = counts.READY_FOR_REVIEW ?? 0;
 
                 const ws = document.getElementById("wsEntry");
                 if (role === "PROJECT_MANAGER" || role === "DEVELOPER" || role === "TESTER") {

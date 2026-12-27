@@ -1,6 +1,6 @@
 
 import { api, ApiError, initProjectPage, showError } from "/app.js";
-import { loadTickets, renderQueueSidebar } from "/queue-sidebar.js";
+import { initQueueSidebar } from "/queue-sidebar.js";
 
 const alertEl = document.getElementById("alert");
 
@@ -74,8 +74,7 @@ initProjectPage().then(async (ctx) => {
     document.querySelector("h1").textContent = `Рабочий экран ${ROLE_WS_LABELS[role] ?? role}`;
 
     try {
-        const tickets = await loadTickets(projectId);
-        renderQueueSidebar(document.getElementById("sidebar"), tickets, projectId, me, ticketId);
+        await initQueueSidebar(document.getElementById("sidebar"), projectId, me, ticketId);
     } catch {
     }
 

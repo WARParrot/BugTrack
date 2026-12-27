@@ -16,6 +16,12 @@ public sealed record TicketResponse(TicketDto Ticket);
 
 public sealed record TicketsResponse(IReadOnlyList<TicketDto> Tickets);
 
+public sealed record PagedTicketsDto(int Page, int PageSize, int Total, IReadOnlyList<TicketDto> Tickets);
+
+public sealed record PagedTicketsResponse(PagedTicketsDto Page);
+
+public sealed record TicketCountsResponse(IReadOnlyDictionary<string, int> Counts);
+
 public sealed record TicketEventsResponse(IReadOnlyList<TicketEventDto> Events);
 
 public sealed record CommentResponse(CommentDto Comment);

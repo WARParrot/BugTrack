@@ -121,7 +121,7 @@
 
     <script type="module">
         import { api, ApiError, ROLE_LABELS, initials, requireUser, showError } from "/app.js";
-        import { renderQueueSidebar, loadTickets, isActive } from "/queue-sidebar.js";
+        import { renderQueueSidebar, loadTicketsPage, loadTicketCounts } from "/queue-sidebar.js";
 
         const params = new URLSearchParams(location.search);
         const ticketId = params.get("id");
@@ -191,6 +191,7 @@
         let ctx = null;
         let ticket = null;
         let ticketsForSidebar = [];
+        let sidebarCounts = null;
         let releases = [];
         let replyToId = null;
 
@@ -948,16 +949,14 @@
         }
 
         function renderSidebar() {
-            if (!ticketsForSidebar.length) return;
             renderQueueSidebar(
                 document.getElementById("sidebar"),
                 ticketsForSidebar,
                 ctx.project.id,
                 ctx.me,
+                ticket.id,
+                sidebarCounts ? { counts: sidebarCounts } : {},
             );
-            for (const item of document.querySelectorAll("#sidebar .queue-item")) {
-                if (item.href.endsWith(ticket.id)) item.classList.add("active");
-            }
         }
 
         async function reload() {
@@ -1064,11 +1063,16 @@
                 attachBtn.hidden = ticket.status === "ARCHIVED";
 
                 try {
-                    ticketsForSidebar = await loadTickets(project.id);
+                    const [{ tickets }, counts] = await Promise.all([
+                        loadTicketsPage(project.id, 1, 50),
+                        loadTicketCounts(project.id),
+                    ]);
+                    ticketsForSidebar = tickets;
+                    sidebarCounts = counts;
                 } catch {
                     ticketsForSidebar = [];
-                }
-                try {
+                    sidebarCounts = null;
+                }                try {
                     releases = (await api("/releases")).releases ?? [];
                 } catch {
                     releases = [];

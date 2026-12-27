@@ -60,7 +60,7 @@
 
     <script type="module">
         import { ApiError, initProjectPage, showError } from "/app.js";
-        import { loadTickets, renderQueueSidebar } from "/queue-sidebar.js";
+        import { loadTicketCounts, loadTicketsPage, renderQueueSidebar } from "/queue-sidebar.js";
 
         const STATUS_LABELS = {
             OPEN: "OPEN",
@@ -82,11 +82,14 @@
             document.getElementById("backLink").href = `/queue.html?id=${project.id}`;
 
             try {
-                const tickets = await loadTickets(project.id);
+                const [{ tickets, total }, counts] = await Promise.all([
+                    loadTicketsPage(project.id, 1, 50, { status: "READY_FOR_REVIEW", fixed: true }),
+                    loadTicketCounts(project.id),
+                ]);
 
-                const list = tickets.filter((t) => t.status === "READY_FOR_REVIEW" && t.mergeRequestUrl);
+                const list = tickets;
 
-                renderQueueSidebar(document.getElementById("sidebar"), tickets, project.id, me);
+                renderQueueSidebar(document.getElementById("sidebar"), tickets, project.id, me, null, { counts });
 
                 document.querySelector("h1").textContent = `Очередь исправлений · ${project.name}`;
                 const n = list.length;

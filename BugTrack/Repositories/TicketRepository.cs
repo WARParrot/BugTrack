@@ -19,6 +19,41 @@ public sealed class TicketRepository : EfRepository<Ticket>, ITicketRepository
         .Include($"{nameof(Ticket.Comments)}.{nameof(Comment.Author)}")
         .Include($"{nameof(Ticket.Attachments)}.{nameof(Attachment.UploadedBy)}");
 
+    private IQueryable<Ticket> ProjectTickets(Guid projectId) =>
+        Query.Where(t => t.Project.Id == projectId);
+
+    private static IQueryable<Ticket> ApplyFilters(
+        IQueryable<Ticket> query, TicketStatus? status, Guid? assignedTo, bool fixedOnly)
+    {
+        if (status.HasValue) query = query.Where(t => t.Status == status.Value);
+        if (assignedTo.HasValue)
+        {
+            var userId = assignedTo.Value;
+            query = query.Where(t => t.Assignee != null && t.Assignee.Id == userId);
+        }
+        if (fixedOnly) query = query.Where(t => t.MergeRequestUrl != null && t.MergeRequestUrl != "");
+        return query;
+    }
+
+    public async Task<IReadOnlyList<Ticket>> FindByProjectPagedAsync(
+        Project project, int page, int pageSize,
+        TicketStatus? status = null, Guid? assignedTo = null, bool fixedOnly = false,
+        CancellationToken ct = default)
+    {
+        return await ApplyFilters(ProjectTickets(project.Id), status, assignedTo, fixedOnly)
+            .OrderBy(t => t.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+    }
+
+    public async Task<int> CountByProjectFilteredAsync(
+        Project project, TicketStatus? status = null, Guid? assignedTo = null, bool fixedOnly = false,
+        CancellationToken ct = default)
+    {
+        return await ApplyFilters(ProjectTickets(project.Id), status, assignedTo, fixedOnly).CountAsync(ct);
+    }
+
     public async Task<IReadOnlyList<Ticket>> FindByProjectAsync(Project project, CancellationToken ct = default)
     {
         var projectId = project.Id;
@@ -36,6 +71,33 @@ public sealed class TicketRepository : EfRepository<Ticket>, ITicketRepository
 
     public async Task<IReadOnlyList<Ticket>> FindByStatusAsync(TicketStatus status, CancellationToken ct = default) =>
         await Query.Where(t => t.Status == status).OrderBy(t => t.CreatedAt).ToListAsync(ct);
+
+    public async Task<int> CountByProjectAsync(Project project, CancellationToken ct = default)
+    {
+        var projectId = project.Id;
+        return await Db.Tickets.CountAsync(t => t.Project.Id == projectId, ct);
+    }
+
+    public async Task<IReadOnlyDictionary<string, int>> CountByStatusAsync(Project project, CancellationToken ct = default)
+    {
+        var projectId = project.Id;
+        var counts = await Db.Tickets
+            .Where(t => t.Project.Id == projectId)
+            .GroupBy(t => t.Status)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToListAsync(ct);
+        return counts.ToDictionary(c => c.Key.ToString(), c => c.Count);
+    }
+
+    public async Task<int> CountByStatusWithMrAsync(
+        Project project, TicketStatus status, CancellationToken ct = default)
+    {
+        var projectId = project.Id;
+        return await Db.Tickets
+            .Where(t => t.Project.Id == projectId && t.Status == status
+                && t.MergeRequestUrl != null && t.MergeRequestUrl != "")
+            .CountAsync(ct);
+    }
 
     public async Task<int> NextNumberAsync(Guid projectId, CancellationToken ct = default)
     {

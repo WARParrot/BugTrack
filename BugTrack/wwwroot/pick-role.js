@@ -1,6 +1,6 @@
 
 import { ApiError, ROLE_LABELS, initials, initProjectPage, showError } from "/app.js";
-import { isActive, loadTickets, renderQueueSidebar } from "/queue-sidebar.js";
+import { initQueueSidebar } from "/queue-sidebar.js";
 
 const ROLES = ["PROJECT_MANAGER", "DEVELOPER", "TESTER"];
 const alertEl = document.getElementById("alert");
@@ -23,7 +23,7 @@ if (ctx) {
         showError(alertEl, "Управлять составом проекта может менеджер");
     } else {
         try {
-            renderQueueSidebar(document.getElementById("sidebar"), await loadTickets(project.id), project.id, me);
+            await initQueueSidebar(document.getElementById("sidebar"), project.id, me);
         } catch {
         }
 

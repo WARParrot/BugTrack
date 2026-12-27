@@ -1,6 +1,6 @@
 
 import { api, ApiError, initProjectPage, showError } from "/app.js";
-import { loadTickets, renderQueueSidebar } from "/queue-sidebar.js";
+import { initQueueSidebar } from "/queue-sidebar.js";
 
 const alertEl = document.getElementById("alert");
 
@@ -20,7 +20,7 @@ initProjectPage().then(async (ctx) => {
     document.getElementById("backLink").href = queueUrl;
 
     try {
-        renderQueueSidebar(document.getElementById("sidebar"), await loadTickets(project.id), project.id, me, ticketId);
+        await initQueueSidebar(document.getElementById("sidebar"), project.id, me, ticketId);
     } catch {
     }
 

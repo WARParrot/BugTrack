@@ -1,4 +1,5 @@
 using BugTrack.DTO;
+using BugTrack.DTO.Responses;
 using BugTrack.Data;
 using BugTrack.Models;
 using BugTrack.Models.Enums;
@@ -70,6 +71,42 @@ public sealed class TicketService : ITicketService
         var actor = await RequireUserAsync(actorId, ct);
         var project = await RequireProjectAccessAsync(projectId, actor, ct);
         return (await _tickets.FindByProjectAsync(project, ct)).Select(t => t.ToDto()).ToList();
+    }
+
+    public async Task<PagedTicketsDto> ListPagedAsync(
+        Guid projectId, Guid actorId, int page, int pageSize,
+        string? status = null, bool? assignedToMe = null, bool? fixedOnly = null,
+        CancellationToken ct = default)
+    {
+        if (page < 1) page = 1;
+        if (pageSize < 1) pageSize = 25;
+        if (pageSize > 100) pageSize = 100;
+
+        var actor = await RequireUserAsync(actorId, ct);
+        var project = await RequireProjectAccessAsync(projectId, actor, ct);
+
+        TicketStatus? statusFilter = null;
+        if (!string.IsNullOrEmpty(status) && Enum.TryParse<TicketStatus>(status, ignoreCase: true, out var parsed))
+        {
+            statusFilter = parsed;
+        }
+
+        var tickets = await _tickets.FindByProjectPagedAsync(
+            project, page, pageSize, statusFilter, assignedToMe == true ? actorId : null, fixedOnly == true, ct);
+        var total = await _tickets.CountByProjectFilteredAsync(
+            project, statusFilter, assignedToMe == true ? actorId : null, fixedOnly == true, ct);
+        return new PagedTicketsDto(page, pageSize, total, tickets.Select(t => t.ToDto()).ToList());
+    }
+
+    public async Task<IReadOnlyDictionary<string, int>> CountByStatusAsync(
+        Guid projectId, Guid actorId, CancellationToken ct = default)
+    {
+        var actor = await RequireUserAsync(actorId, ct);
+        var project = await RequireProjectAccessAsync(projectId, actor, ct);
+        var counts = new Dictionary<string, int>(await _tickets.CountByStatusAsync(project, ct));
+        counts["assignedToMe"] = (await _tickets.FindByAssigneeAsync(actor, ct)).Count(t => t.Project.Id == project.Id);
+        counts["readyForReviewWithMr"] = await _tickets.CountByStatusWithMrAsync(project, TicketStatus.READY_FOR_REVIEW, ct);
+        return counts;
     }
 
     public async Task<TicketDto> GetAsync(Guid ticketId, Guid actorId, CancellationToken ct = default)

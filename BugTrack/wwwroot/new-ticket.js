@@ -1,6 +1,6 @@
 
 import { api, ApiError, initProjectPage, showError } from "/app.js";
-import { loadTickets, renderQueueSidebar } from "/queue-sidebar.js";
+import { initQueueSidebar } from "/queue-sidebar.js";
 
 const form = document.getElementById("ticketForm");
 const alertEl = document.getElementById("alert");
@@ -231,8 +231,7 @@ initProjectPage().then((ctx) => {
         repoCode ? `${repoCode} · ${ctx.project.name}` : ctx.project.name;
 
     if (ctx.role === "PROJECT_MANAGER" || ctx.role === "TESTER") {
-        loadTickets(projectId)
-            .then((tickets) => renderQueueSidebar(document.getElementById("sidebar"), tickets, projectId, ctx.me))
+        initQueueSidebar(document.getElementById("sidebar"), projectId, ctx.me)
             .catch(() => {
             });
     }
