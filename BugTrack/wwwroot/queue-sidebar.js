@@ -126,7 +126,11 @@ export async function loadTicketsPage(projectId, page = 1, pageSize = SIDEBAR_PA
     if (filters.status) params.set("status", filters.status);
     if (filters.assigned) params.set("assigned", "true");
     if (filters.fixed) params.set("fixedOnly", "true");
-    return await api(`/projects/${projectId}/tickets/page/${page}?${params}`);
+    const res = await api(`/projects/${projectId}/tickets/page/${page}?${params}`);
+    // Бэкенд оборачивает ответ в { page: { page, pageSize, total, tickets } }.
+    // Поддерживаем и плоский формат { tickets, total } на будущее.
+    const p = res?.page ?? res ?? {};
+    return { tickets: p.tickets ?? [], total: p.total ?? 0 };
 }
 
 // Загружает счетчики очередей и активные тикеты постранично; кнопка
