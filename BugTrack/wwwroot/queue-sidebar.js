@@ -1,7 +1,7 @@
 
 import { api } from "/app.js";
 
-export const SIDEBAR_PAGE_SIZE = 25;
+export const SIDEBAR_PAGE_SIZE = 6;
 
 const FILTERS = [
     { label: "Назначенные мне", query: "&assigned=1", count: (t, me) => t.assignee?.id === me.id, assignedToMe: true },
