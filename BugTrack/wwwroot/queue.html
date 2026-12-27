@@ -67,7 +67,7 @@
 
     <script type="module">
         import { ApiError, initProjectPage, showError } from "/app.js";
-        import { loadTicketCounts, loadTicketsPage, renderQueueSidebar } from "/queue-sidebar.js";
+        import { initQueueSidebar, loadTicketsPage, loadTicketCounts } from "/queue-sidebar.js";
 
         const ctx = await initProjectPage();
         if (ctx) {
@@ -131,7 +131,7 @@
 
                 const list = tickets;
 
-                renderQueueSidebar(document.getElementById("sidebar"), tickets, project.id, me, null, { counts });
+                initQueueSidebar(document.getElementById("sidebar"), project.id, me);
 
                 titleEl.textContent = params.get("status") ? `Очередь · ${project.name}` : "Очередь тикетов";
                 const n = list.length;

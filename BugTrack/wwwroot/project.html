@@ -81,7 +81,7 @@
 
     <script type="module">
         import { ApiError, initProjectPage, showError } from "/app.js";
-        import { loadTicketCounts, loadTicketsPage, renderQueueSidebar } from "/queue-sidebar.js";
+        import { loadTicketCounts, loadTicketsPage, initQueueSidebar } from "/queue-sidebar.js";
 
         const STATUS_IDS = {
             OPEN: "c-open",
@@ -117,7 +117,7 @@
                     .filter((t) => t.deadline)
                     .sort((a, b) => new Date(a.deadline) - new Date(b.deadline))[0];
 
-                renderQueueSidebar(document.getElementById("sidebar"), tickets, project.id, me, null, { counts });
+                initQueueSidebar(document.getElementById("sidebar"), project.id, me);
 
                 const activeCount = Object.entries(counts)
                     .filter(([s]) => s !== "CLOSED" && s !== "ARCHIVED")

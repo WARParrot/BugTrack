@@ -1,6 +1,6 @@
 
 import { api, ApiError, initProjectPage, showError } from "/app.js";
-import { loadTicketCounts, loadTicketsPage, renderQueueSidebar } from "/queue-sidebar.js";
+import { initQueueSidebar, loadTicketCounts, loadTicketsPage } from "/queue-sidebar.js";
 
 const STATUS_LABELS = {
     OPEN: "OPEN",
@@ -31,10 +31,9 @@ initProjectPage().then(async (ctx) => {
             loadTicketsPage(project.id, 1, 50, { status: tab }),
             loadTicketCounts(project.id),
         ]);
-        renderQueueSidebar(
+        initQueueSidebar(
             document.getElementById("sidebar"),
-            tickets,
-            project.id, me, null, { counts },
+            project.id, me,
         );
     } catch {
     }

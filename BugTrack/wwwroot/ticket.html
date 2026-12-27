@@ -192,6 +192,8 @@
         let ticket = null;
         let ticketsForSidebar = [];
         let sidebarCounts = null;
+        let sidebarPage = 1;
+        let sidebarTotal = 0;
         let releases = [];
         let replyToId = null;
 
@@ -955,7 +957,21 @@
                 ctx.project.id,
                 ctx.me,
                 ticket.id,
-                sidebarCounts ? { counts: sidebarCounts } : {},
+                {
+                    ...(sidebarCounts ? { counts: sidebarCounts } : {}),
+                    hasMore: ticketsForSidebar.length < sidebarTotal,
+                    onLoadMore: async (btn) => {
+                        btn.disabled = true;
+                        try {
+                            const { tickets: next } = await loadTicketsPage(ctx.project.id, sidebarPage + 1);
+                            ticketsForSidebar.push(...next);
+                            sidebarPage += 1;
+                            renderSidebar();
+                        } catch {
+                            btn.disabled = false;
+                        }
+                    },
+                },
             );
         }
 
@@ -1063,12 +1079,14 @@
                 attachBtn.hidden = ticket.status === "ARCHIVED";
 
                 try {
-                    const [{ tickets }, counts] = await Promise.all([
-                        loadTicketsPage(project.id, 1, 50),
+                    const [{ tickets, total }, counts] = await Promise.all([
+                        loadTicketsPage(project.id, 1),
                         loadTicketCounts(project.id),
                     ]);
                     ticketsForSidebar = tickets;
                     sidebarCounts = counts;
+                    sidebarPage = 1;
+                    sidebarTotal = total;
                 } catch {
                     ticketsForSidebar = [];
                     sidebarCounts = null;
