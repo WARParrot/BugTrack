@@ -68,6 +68,8 @@ export function renderQueueSidebar(container, tickets, projectId, me, selectedTi
     const filters = el("div");
     filters.id = "queueFilters";
     for (const f of FILTERS) {
+        if (f.count(tickets[0], me) === undefined) continue;
+        
         filters.append(filterRow(f.label, tickets.filter((t) => f.count(t, me)).length, projectId, f.query, f.href));
     }
 
