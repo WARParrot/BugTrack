@@ -25,7 +25,6 @@ public class User : Entity
     public string PasswordHash { get; private set; } = null!;
     public bool IsAdmin { get; private set; }
     public DateTime CreatedAt { get; private set; }
-
     public int SessionVersion { get; private set; }
 
     /// <summary>

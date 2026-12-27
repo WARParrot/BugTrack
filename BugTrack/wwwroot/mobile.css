@@ -69,17 +69,3 @@
   .bn-item span { font-size: 10px; }
   .proj-nav a { padding: 5px 8px; font-size: 13px; }
 }
-
-/* ---------- Тёмная тема браузера/системы ---------- */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #12161c; --surface: #1b212b; --border: #2c3542;
-    --text: #e6e9ee; --muted: #8b94a3; --accent: #3b82f6; --danger: #ef4444;
-  }
-  .sidebar { background: var(--surface); }
-  .side-link:hover, .side-row:hover { background: #232b37; }
-  .s-OPEN { color: #60a5fa; }
-  .s-IN_PROGRESS { color: #a78bfa; }
-  .s-READY_FOR_REVIEW { color: #fbbf24; }
-  .s-FIXED { color: #4ade80; }
-}
