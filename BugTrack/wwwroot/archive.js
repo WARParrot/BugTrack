@@ -98,7 +98,7 @@ initProjectPage().then(async (ctx) => {
         openBtn.textContent = "Открыть";
         actions.append(openBtn);
 
-        if (withRestore) {
+        if (withRestore && t.status === "ARCHIVED") {
             const restoreBtn = document.createElement("button");
             restoreBtn.type = "button";
             restoreBtn.className = "btn";
