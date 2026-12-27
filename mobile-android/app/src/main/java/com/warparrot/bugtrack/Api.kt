@@ -29,27 +29,34 @@ object Api {
 
     val hasSession: Boolean get() = prefs.getString("session", null) != null
 
-    /** GET /api/auth/me при старте: проверяем живую сессию. */
     fun restoreSession(onOk: () -> Unit, onFail: () -> Unit) {
         thread({
             get("/auth/me")
-            onOk()
-        }, { onFail() }, { })
+        }, { e ->
+            if (e is ApiError && (e.status == 401 || e.status == 403)) clearSession()
+            onFail()
+        }, onOk)
     }
 
     fun login(url: String, email: String, password: String, onOk: () -> Unit, onFail: (Exception) -> Unit) {
         setBaseUrl(url)
-        cookies.cookieStore.removeAll()
+        clearSession()
         thread({
             post("/auth/login", JSONObject().put("email", email).put("password", password))
+            prefs.edit().putString("session", "active").apply()
         }, onFail, onOk)
     }
 
     fun logout(onOk: () -> Unit) {
         thread({
             post("/auth/logout")
-            prefs.edit().remove("session").apply()
-        }, { onOk() }, onOk)
+            clearSession()
+        }, { clearSession(); onOk() }, onOk)
+    }
+
+    private fun clearSession() {
+        cookies.cookieStore.removeAll()
+        prefs.edit().remove("session").apply()
     }
 
     // ---------- низкоуровневый слой ----------
@@ -70,10 +77,14 @@ object Api {
         return c
     }
 
-    private fun read(c: HttpURLConnection): String? = try {
-        c.inputStream.bufferedReader().readText()
-    } catch (e: Exception) {
-        try { c.errorStream?.bufferedReader()?.readText() } catch (e2: Exception) { null }
+    private fun read(c: HttpURLConnection): String? {
+        val text = try {
+            c.inputStream.bufferedReader().readText()
+        } catch (e: Exception) {
+            try { c.errorStream?.bufferedReader()?.readText() } catch (e2: Exception) { null }
+        }
+        runCatching { cookies.put(c.url.toURI(), c.headerFields) }
+        return text
     }
 
     fun get(path: String): JSONObject {
@@ -104,8 +115,6 @@ object Api {
         if (status !in 200..299) throw ApiError(status, errorOf(text, status))
         return JSONObject(text ?: "{}")
     }
-
-    private fun saveSession(c: HttpURLConnection) { /* cookie уже в сторе; точка расширения */ }
 
     private fun errorOf(text: String?, status: Int) =
         text?.let { runCatching { JSONObject(it).getString("error") }.getOrNull() } ?: "Ошибка $status"
